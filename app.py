@@ -15,6 +15,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     url_for,
 )
 from flask_session import Session
@@ -55,8 +56,23 @@ def authenticate():
     if not email:
         abort(401)
 
+    # Check if user_id cached in session matches email
+    cached_user_id = session.get("user_id")
+    cached_email = session.get("user_email")
+
+    if cached_user_id and cached_email == email:
+        user = db.get_user_by_id(cached_user_id)
+        if user:
+            g.user = user
+            return
+
+    # No cache hit, do full lookup
     user = db.get_or_create_user(email)
     g.user = user
+
+    # Cache user_id in session
+    session["user_id"] = user["id"]
+    session["user_email"] = email
     logger.info("User authenticated: %s", email)
 
 
