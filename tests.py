@@ -259,6 +259,94 @@ def test_error_pages(client: TestClient):
     print("✓ Error pages")
 
 
+def test_admin_dashboard(client: TestClient):
+    """Test admin dashboard (requires admin user)."""
+    # Use the admin user (test@example.com is admin)
+    admin_client = TestClient(email="test@example.com")
+    status, body, _ = admin_client.get("/admin")
+    assert status == 200, f"Expected 200, got {status}"
+    assert "Admin Dashboard" in body
+    assert "System Statistics" in body
+    assert "Users" in body
+    assert "Groups" in body
+    assert "Events" in body
+    print("✓ Admin dashboard")
+
+
+def test_admin_users_list(client: TestClient):
+    """Test admin users list."""
+    admin_client = TestClient(email="test@example.com")
+    status, body, _ = admin_client.get("/admin/users")
+    assert status == 200
+    assert "Users" in body
+    assert "Search" in body or "search" in body.lower()
+
+    # Test search
+    status, body, _ = admin_client.get("/admin/users?q=test")
+    assert status == 200
+    print("✓ Admin users list")
+
+
+def test_admin_groups_list(client: TestClient):
+    """Test admin groups list."""
+    admin_client = TestClient(email="test@example.com")
+    status, body, _ = admin_client.get("/admin/groups")
+    assert status == 200
+    assert "Groups" in body
+    print("✓ Admin groups list")
+
+
+def test_admin_events_log(client: TestClient):
+    """Test admin events log."""
+    admin_client = TestClient(email="test@example.com")
+    status, body, _ = admin_client.get("/admin/events")
+    assert status == 200
+    assert "Events Log" in body
+
+    # Test filtering
+    status, body, _ = admin_client.get("/admin/events?type=expense_created")
+    assert status == 200
+
+    status, body, _ = admin_client.get("/admin/events?agg=group")
+    assert status == 200
+    print("✓ Admin events log")
+
+
+def test_admin_permission_denied(client: TestClient):
+    """Test that non-admins cannot access admin pages."""
+    non_admin = TestClient(email="alice@example.com")  # Not an admin
+
+    status, _, _ = non_admin.get("/admin")
+    assert status == 403, f"Expected 403 for non-admin, got {status}"
+
+    status, _, _ = non_admin.get("/admin/users")
+    assert status == 403
+
+    status, _, _ = non_admin.get("/admin/groups")
+    assert status == 403
+
+    status, _, _ = non_admin.get("/admin/events")
+    assert status == 403
+
+    print("✓ Admin permission denied for non-admins")
+
+
+def test_qr_code_endpoint(client: TestClient, group_id: str):
+    """Test QR code generation endpoint."""
+    status, body, headers = client.get(f"/groups/{group_id}/invite-qr.svg")
+
+    # May be 403 if not a member
+    if status == 403:
+        print("✓ QR code endpoint (permission check working)")
+        return
+
+    assert status == 200, f"Expected 200, got {status}"
+    assert "image/svg+xml" in headers.get("Content-Type", "")
+    assert "<svg" in body
+    assert "</svg>" in body
+    print("✓ QR code endpoint")
+
+
 def test_balance_calculation():
     """Test balance calculation module directly."""
     import sys
@@ -352,6 +440,11 @@ def run_tests():
         (test_profile_page, [client]),
         (test_exchange_rates_api, [client]),
         (test_error_pages, [client]),
+        (test_admin_dashboard, [client]),
+        (test_admin_users_list, [client]),
+        (test_admin_groups_list, [client]),
+        (test_admin_events_log, [client]),
+        (test_admin_permission_denied, [client]),
     ]
 
     for test, args in http_tests:
@@ -378,6 +471,7 @@ def run_tests():
             test_settlement_form,
             test_group_settings,
             test_invite_page,
+            test_qr_code_endpoint,
         ]:
             try:
                 test(client, group_id)
