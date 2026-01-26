@@ -29,14 +29,14 @@ Goal: Users can set username and display name.
 - [x] Update display name
 - [x] Show email (read-only)
 
-## Phase 3: Groups CRUD
+## Phase 3: Groups CRUD ✅
 Goal: Users can create groups and view them.
 
-- [ ] Create group form (`/groups/new`)
-- [ ] Create group POST handler
-- [ ] Group view page (`/groups/<id>`)
-- [ ] Groups list shows user's groups
-- [ ] Membership check middleware
+- [x] Create group form (`/groups/new`)
+- [x] Create group POST handler
+- [x] Group view page (`/groups/<id>`)
+- [x] Groups list shows user's groups
+- [x] Membership check middleware
 
 ## Phase 4: Group Membership
 Goal: Users can join/leave groups, creator can manage members.
@@ -113,4 +113,4 @@ Goal: Error handling, edge cases, QR codes.
 ---
 
 ## Current Status
-**Phase 2 complete. Starting Phase 3.**
+**Phase 3 complete. Starting Phase 4.**

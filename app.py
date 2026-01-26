@@ -130,6 +130,179 @@ def view_group(group_id):
     return render_template("group.html", group=group, members=members, is_creator=is_creator)
 
 
+# Group settings
+@app.route("/groups/<group_id>/settings", methods=["GET", "POST"])
+def group_settings(group_id):
+    """Group settings page (creator only)."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    
+    # Check membership and creator status
+    if not db.is_group_member(group_id, g.user["id"]):
+        abort(403)
+    if group["created_by"] != g.user["id"]:
+        abort(403)
+    
+    error = None
+    success = None
+    
+    if request.method == "POST":
+        action = request.form.get("action")
+        
+        if action == "update_settings":
+            name = request.form.get("name", "").strip()
+            default_currency = request.form.get("default_currency", "EUR")
+            
+            if not name:
+                error = "Group name is required"
+            elif len(name) > 100:
+                error = "Group name must be 100 characters or less"
+            elif default_currency not in ("EUR", "GBP", "USD"):
+                error = "Invalid currency"
+            else:
+                db.update_group(group_id, name=name, default_currency=default_currency)
+                group = db.get_group_by_id(group_id)
+                success = "Settings updated"
+        
+        elif action == "regenerate_invite":
+            db.regenerate_invite_token(group_id)
+            group = db.get_group_by_id(group_id)
+            success = "New invite link generated"
+        
+        elif action == "invite_user":
+            identifier = request.form.get("identifier", "").strip()
+            if not identifier:
+                error = "Please enter a username or email"
+            else:
+                # Find user by username or email
+                user = db.get_user_by_username(identifier) or db.get_user_by_email(identifier)
+                if not user:
+                    error = "User not found. They need to log in at least once first."
+                elif db.is_group_member(group_id, user["id"]):
+                    error = "User is already a member"
+                elif db.get_pending_invite_for_user(group_id, user["id"]):
+                    error = "User already has a pending invite"
+                else:
+                    db.create_invite(group_id, user["id"], g.user["id"])
+                    success = f"Invite sent to {user['display_name'] or user['email']}"
+    
+    members = db.get_group_members(group_id)
+    pending_invites = db.get_group_pending_invites(group_id)
+    invite_url = url_for("join_group", token=group["invite_token"], _external=True)
+    
+    return render_template("group_settings.html", 
+                          group=group, 
+                          members=members,
+                          pending_invites=pending_invites,
+                          invite_url=invite_url,
+                          error=error, 
+                          success=success)
+
+
+@app.route("/invite/<token>")
+def join_group(token):
+    """Join group page."""
+    group = db.get_group_by_invite_token(token)
+    if not group:
+        abort(404)
+    
+    already_member = db.is_group_member(group["id"], g.user["id"])
+    return render_template("invite.html", group=group, token=token, already_member=already_member)
+
+
+@app.route("/invite/<token>/join", methods=["POST"])
+def join_group_action(token):
+    """Join group via invite link."""
+    group = db.get_group_by_invite_token(token)
+    if not group:
+        abort(404)
+    
+    db.add_group_member(group["id"], g.user["id"])
+    return redirect(url_for("view_group", group_id=group["id"]))
+
+
+@app.route("/groups/<group_id>/leave", methods=["POST"])
+def leave_group(group_id):
+    """Leave a group."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    
+    if not db.is_group_member(group_id, g.user["id"]):
+        abort(403)
+    
+    # Creator cannot leave
+    if group["created_by"] == g.user["id"]:
+        return redirect(url_for("view_group", group_id=group_id))
+    
+    # TODO: Check balance is zero before allowing leave
+    db.remove_group_member(group_id, g.user["id"])
+    return redirect(url_for("index"))
+
+
+@app.route("/groups/<group_id>/members/<user_id>/remove", methods=["POST"])
+def remove_member(group_id, user_id):
+    """Remove a member from group (creator only)."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    
+    if group["created_by"] != g.user["id"]:
+        abort(403)
+    
+    # Cannot remove creator
+    if user_id == group["created_by"]:
+        return redirect(url_for("group_settings", group_id=group_id))
+    
+    # TODO: Check balance is zero before allowing removal
+    db.remove_group_member(group_id, user_id)
+    return redirect(url_for("group_settings", group_id=group_id))
+
+
+@app.route("/invites/<invite_id>/accept", methods=["POST"])
+def accept_invite(invite_id):
+    """Accept a group invite."""
+    invite = db.get_invite_by_id(invite_id)
+    if not invite:
+        abort(404)
+    
+    if invite["invited_user_id"] != g.user["id"]:
+        abort(403)
+    
+    db.accept_invite(invite_id)
+    return redirect(url_for("view_group", group_id=invite["group_id"]))
+
+
+@app.route("/invites/<invite_id>/decline", methods=["POST"])
+def decline_invite(invite_id):
+    """Decline a group invite."""
+    invite = db.get_invite_by_id(invite_id)
+    if not invite:
+        abort(404)
+    
+    if invite["invited_user_id"] != g.user["id"]:
+        abort(403)
+    
+    db.decline_invite(invite_id)
+    return redirect(url_for("index"))
+
+
+@app.route("/invites/<invite_id>/cancel", methods=["POST"])
+def cancel_invite(invite_id):
+    """Cancel a pending invite (creator only)."""
+    invite = db.get_invite_by_id(invite_id)
+    if not invite:
+        abort(404)
+    
+    group = db.get_group_by_id(invite["group_id"])
+    if group["created_by"] != g.user["id"]:
+        abort(403)
+    
+    db.cancel_invite(invite_id)
+    return redirect(url_for("group_settings", group_id=invite["group_id"]))
+
+
 @app.errorhandler(401)
 def unauthorized(e):
     return render_template("errors/401.html"), 401

@@ -11,7 +11,12 @@
         </div>
         <div class="group-actions">
             {% if is_creator %}
-            <a href="#" class="btn btn-secondary">Settings</a>
+            <a href="{{ url_for('group_settings', group_id=group.id) }}" class="btn btn-secondary">Settings</a>
+            {% else %}
+            <form method="POST" action="{{ url_for('leave_group', group_id=group.id) }}" style="display:inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-secondary">Leave group</button>
+            </form>
             {% endif %}
         </div>
     </div>

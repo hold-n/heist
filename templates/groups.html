@@ -18,11 +18,11 @@
                     <span class="invite-from">from {{ invite.invited_by_name or invite.invited_by_email }}</span>
                 </div>
                 <div class="invite-actions">
-                    <form method="POST" action="#" style="display:inline">
+                    <form method="POST" action="{{ url_for('accept_invite', invite_id=invite.id) }}" style="display:inline">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-small btn-primary">Accept</button>
                     </form>
-                    <form method="POST" action="#" style="display:inline">
+                    <form method="POST" action="{{ url_for('decline_invite', invite_id=invite.id) }}" style="display:inline">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-small btn-secondary">Decline</button>
                     </form>

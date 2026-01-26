@@ -181,3 +181,137 @@ def is_group_member(group_id, user_id):
             (group_id, user_id)
         ).fetchone()
         return row is not None
+
+
+def get_group_by_invite_token(token):
+    """Get group by invite token."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM groups WHERE invite_token = ?", (token,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def add_group_member(group_id, user_id):
+    """Add a user to a group."""
+    with get_db() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)",
+            (group_id, user_id)
+        )
+
+
+def remove_group_member(group_id, user_id):
+    """Remove a user from a group."""
+    with get_db() as conn:
+        conn.execute(
+            "DELETE FROM group_members WHERE group_id = ? AND user_id = ?",
+            (group_id, user_id)
+        )
+
+
+def update_group(group_id, name=None, default_currency=None):
+    """Update group settings."""
+    with get_db() as conn:
+        if name is not None:
+            conn.execute(
+                "UPDATE groups SET name = ? WHERE id = ?",
+                (name, group_id)
+            )
+        if default_currency is not None:
+            conn.execute(
+                "UPDATE groups SET default_currency = ? WHERE id = ?",
+                (default_currency, group_id)
+            )
+    return get_group_by_id(group_id)
+
+
+def regenerate_invite_token(group_id):
+    """Generate a new invite token for a group."""
+    new_token = generate_uuid()
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE groups SET invite_token = ? WHERE id = ?",
+            (new_token, group_id)
+        )
+    return new_token
+
+
+# Invite queries
+def create_invite(group_id, invited_user_id, invited_by):
+    """Create a group invite."""
+    invite_id = generate_uuid()
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO group_invites (id, group_id, invited_user_id, invited_by) VALUES (?, ?, ?, ?)",
+            (invite_id, group_id, invited_user_id, invited_by)
+        )
+    return get_invite_by_id(invite_id)
+
+
+def get_invite_by_id(invite_id):
+    """Get invite by ID."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM group_invites WHERE id = ?", (invite_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_pending_invite_for_user(group_id, user_id):
+    """Check if user has a pending invite to this group."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM group_invites WHERE group_id = ? AND invited_user_id = ? AND status = 'pending'",
+            (group_id, user_id)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_group_pending_invites(group_id):
+    """Get all pending invites for a group."""
+    with get_db() as conn:
+        rows = conn.execute("""
+            SELECT gi.*, u.display_name as invited_name, u.email as invited_email, u.username as invited_username
+            FROM group_invites gi
+            JOIN users u ON gi.invited_user_id = u.id
+            WHERE gi.group_id = ? AND gi.status = 'pending'
+            ORDER BY gi.created_at DESC
+        """, (group_id,)).fetchall()
+        return [dict(row) for row in rows]
+
+
+def accept_invite(invite_id):
+    """Accept a group invite."""
+    invite = get_invite_by_id(invite_id)
+    if not invite or invite["status"] != "pending":
+        return None
+    
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE group_invites SET status = 'accepted', responded_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (invite_id,)
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)",
+            (invite["group_id"], invite["invited_user_id"])
+        )
+    return invite
+
+
+def decline_invite(invite_id):
+    """Decline a group invite."""
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE group_invites SET status = 'declined', responded_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (invite_id,)
+        )
+
+
+def cancel_invite(invite_id):
+    """Cancel a pending invite (delete it)."""
+    with get_db() as conn:
+        conn.execute(
+            "DELETE FROM group_invites WHERE id = ? AND status = 'pending'",
+            (invite_id,)
+        )

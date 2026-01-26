@@ -44,8 +44,7 @@ CREATE TABLE IF NOT EXISTS group_invites (
 CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,  -- UUID
     group_id TEXT REFERENCES groups(id),
-    paid_by TEXT REFERENCES users(id),
-    amount_cents INTEGER NOT NULL,  -- stored as cents
+    total_amount_cents INTEGER NOT NULL,  -- sum of all payer contributions
     currency TEXT NOT NULL DEFAULT 'EUR',
     description TEXT,
     expense_date TIMESTAMP NOT NULL,  -- UTC
@@ -54,6 +53,14 @@ CREATE TABLE IF NOT EXISTS expenses (
     created_by TEXT REFERENCES users(id),
     updated_at TIMESTAMP,
     updated_by TEXT REFERENCES users(id)
+);
+
+-- Expense payers (who paid and how much)
+CREATE TABLE IF NOT EXISTS expense_payers (
+    expense_id TEXT REFERENCES expenses(id) ON DELETE CASCADE,
+    user_id TEXT REFERENCES users(id),
+    amount_cents INTEGER NOT NULL,  -- how much this person paid
+    PRIMARY KEY (expense_id, user_id)
 );
 
 -- Expense participants and their share

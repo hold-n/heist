@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Settings - {{ group.name }} - Heist{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1>Group Settings</h1>
+        <a href="{{ url_for('view_group', group_id=group.id) }}" class="btn btn-secondary">Back to group</a>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+    
+    {% if success %}
+    <div class="alert alert-success">{{ success }}</div>
+    {% endif %}
+
+    <section>
+        <h2>General</h2>
+        <form method="POST" class="form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="update_settings">
+            
+            <div class="form-group">
+                <label for="name">Group Name</label>
+                <input type="text" id="name" name="name" value="{{ group.name }}" maxlength="100" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="default_currency">Default Currency</label>
+                <select id="default_currency" name="default_currency">
+                    <option value="EUR" {{ 'selected' if group.default_currency == 'EUR' }}>€ EUR</option>
+                    <option value="GBP" {{ 'selected' if group.default_currency == 'GBP' }}>£ GBP</option>
+                    <option value="USD" {{ 'selected' if group.default_currency == 'USD' }}>$ USD</option>
+                </select>
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save changes</button>
+            </div>
+        </form>
+    </section>
+
+    <section>
+        <h2>Invite Link</h2>
+        <p class="form-hint">Anyone with this link can join the group.</p>
+        <div class="invite-link-box">
+            <input type="text" value="{{ invite_url }}" readonly id="invite-url">
+            <button type="button" class="btn btn-secondary" onclick="copyInviteLink()">Copy</button>
+        </div>
+        <form method="POST" style="margin-top: var(--spacing-md);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="regenerate_invite">
+            <button type="submit" class="btn btn-secondary">Generate new link</button>
+        </form>
+    </section>
+
+    <section>
+        <h2>Invite by Username or Email</h2>
+        <form method="POST" class="form invite-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="invite_user">
+            <div class="form-row">
+                <input type="text" name="identifier" placeholder="Username or email" required>
+                <button type="submit" class="btn btn-primary">Send invite</button>
+            </div>
+        </form>
+        
+        {% if pending_invites %}
+        <h3>Pending Invites</h3>
+        <div class="invites-list">
+            {% for invite in pending_invites %}
+            <div class="invite-card">
+                <span>{{ invite.invited_name or invite.invited_username or invite.invited_email }}</span>
+                <form method="POST" action="{{ url_for('cancel_invite', invite_id=invite.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-small btn-secondary">Cancel</button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+
+    <section>
+        <h2>Members</h2>
+        <div class="members-manage-list">
+            {% for member in members %}
+            <div class="member-manage-item">
+                <span>{{ member.display_name or member.username or member.email }}</span>
+                {% if member.id == group.created_by %}
+                <span class="member-badge">Creator</span>
+                {% else %}
+                <form method="POST" action="{{ url_for('remove_member', group_id=group.id, user_id=member.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-small btn-secondary">Remove</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+
+<script>
+function copyInviteLink() {
+    const input = document.getElementById('invite-url');
+    input.select();
+    document.execCommand('copy');
+}
+</script>
+{% endblock %}
