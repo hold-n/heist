@@ -243,12 +243,10 @@ Result:
 - Recalculated on demand, not stored
 
 ### Exchange Rates
-- Source: European Central Bank (free, no API key)
-- Cached on backend, refresh daily
-- Base currency: EUR
-- Supported: EUR, GBP, USD
-- Used for simplification calculations
-- At settlement time, user sees the rate being used
+- Source: European Central Bank daily XML feed (free, no API key)
+- Cached on backend, refresh if older than 24 hours
+- Base currency: EUR; supported: EUR, GBP, USD
+- Used for simplification and settlement display
 
 ## UI Screens
 
@@ -412,7 +410,7 @@ Separate page:
 - **Server-side rendering**: Full pages rendered on server, no progressive loading
 - **No spinners**: Aim to avoid loading states entirely
 - **HTMX for partials**: Only for refreshing sections without full page reload
-- **Live preview**: Client-side JS calculates split preview (no server round-trip)
+- **Client-side JS**: Minimal, for timezone conversion, split preview, two-press delete, multiple payers toggle. No build step.
 
 ## Database Schema
 
@@ -513,9 +511,11 @@ CREATE TABLE activity_log (
     action_type TEXT NOT NULL, -- 'expense_created', 'expense_updated', 'expense_deleted', 'settlement_created', 'member_joined', 'member_left', 'member_removed'
     target_type TEXT, -- 'expense', 'settlement', 'member'
     target_id TEXT,  -- UUID of the target entity
-    details TEXT, -- JSON with relevant details for display
+    details TEXT, -- JSON, see Activity Log Details below
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Activity log `details`: JSON with relevant info for display (description, amount, usernames, etc.)
 
 -- Exchange rate cache
 CREATE TABLE exchange_rates (
@@ -590,6 +590,11 @@ Debt assignment:
   Debtors owe creditors proportionally to creditor's net position
 ```
 
+**Rounding:**
+- All calculations in cents (integers)
+- When splitting, distribute remainder cents one-by-one to participants (first N participants get +1 cent)
+- Example: €10.00 split 3 ways = 334 + 333 + 333 cents
+
 ### Simplification Algorithm (for display/settlement suggestions)
 1. Convert all per-currency debts to EUR using current exchange rates
 2. Calculate net balance for each user (positive = owed money, negative = owes money)
@@ -642,11 +647,12 @@ heist/
 
 ## Security
 
-- All routes require exe.dev headers (middleware rejects if missing)
+- All routes require exe.dev headers (middleware rejects if missing, returns 401)
+- Exception: `/invite/<token>` page is viewable without auth (but joining requires auth)
 - Users can only access groups they belong to
 - Only group creator can access settings, add/remove members
 - SQL injection prevented via parameterized queries
-- CSRF protection via Flask-WTF or manual tokens
+- CSRF protection: include `<input type="hidden" name="csrf_token" value="{{ csrf_token }}">` in all forms, validate on POST
 - Invite tokens are random UUIDs (unguessable)
 - Sessions don't expire (rely on exe.dev auth)
 
@@ -704,6 +710,18 @@ sudo systemctl start heist
 
 # Access at https://chimera-purple.exe.xyz:8000/
 ```
+
+## Implementation Order
+
+1. **Foundation**: Project setup, DB schema, Flask app with auth middleware, base template, error pages
+2. **Users & Groups**: Auto-create users, profile page, groups list, create group, group view
+3. **Expenses**: Create/edit/delete expense, single payer, equal split
+4. **Split Types**: Percentage, shares, exact amounts, live preview, multiple payers
+5. **Balances & Settlements**: Balance calculation, display, settlement form, simplification
+6. **Exchange Rates**: ECB fetching, caching, multi-currency display
+7. **Group Management**: Settings, invites, invite links, QR codes, leave/remove
+8. **Activity Feed**: Logging and display
+9. **Polish**: Validation, error handling, mobile testing, production deployment
 
 ## TODO / Future Enhancements
 
