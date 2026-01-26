@@ -11,7 +11,7 @@
     <header class="nav-header">
         <a href="{{ url_for('index') }}" class="logo">Heist</a>
         {% if current_user %}
-        <a href="{{ url_for('index') }}" class="user-link">
+        <a href="{{ url_for('profile') }}" class="user-link">
             {{ current_user.display_name or current_user.username or current_user.email }}
         </a>
         {% endif %}

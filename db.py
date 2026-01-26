@@ -106,3 +106,28 @@ def get_pending_invites(user_id):
             ORDER BY gi.created_at DESC
         """, (user_id,)).fetchall()
         return [dict(row) for row in rows]
+
+
+def update_user(user_id, username=None, display_name=None):
+    """Update user profile."""
+    with get_db() as conn:
+        if username is not None:
+            conn.execute(
+                "UPDATE users SET username = ? WHERE id = ?",
+                (username if username else None, user_id)
+            )
+        if display_name is not None:
+            conn.execute(
+                "UPDATE users SET display_name = ? WHERE id = ?",
+                (display_name if display_name else None, user_id)
+            )
+    return get_user_by_id(user_id)
+
+
+def get_user_by_username(username):
+    """Find user by username."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM users WHERE username = ?", (username,)
+        ).fetchone()
+        return dict(row) if row else None

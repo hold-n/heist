@@ -113,4 +113,4 @@ Goal: Error handling, edge cases, QR codes.
 ---
 
 ## Current Status
-**Phase 1 in progress**
+**Phase 1 complete. Starting Phase 2.**

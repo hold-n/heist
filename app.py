@@ -54,6 +54,41 @@ def index():
     return render_template("groups.html", groups=groups, pending_invites=pending_invites)
 
 
+@app.route("/profile", methods=["GET", "POST"])
+def profile():
+    """User profile page."""
+    error = None
+    success = None
+    
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        display_name = request.form.get("display_name", "").strip()
+        
+        # Validate username
+        if username:
+            import re
+            if len(username) < 3 or len(username) > 30:
+                error = "Username must be 3-30 characters"
+            elif not re.match(r'^[a-zA-Z0-9_]+$', username):
+                error = "Username can only contain letters, numbers, and underscores"
+            else:
+                # Check if username is taken by another user
+                existing = db.get_user_by_username(username)
+                if existing and existing["id"] != g.user["id"]:
+                    error = "Username is already taken"
+        
+        # Validate display name
+        if not error and display_name and len(display_name) > 100:
+            error = "Display name must be 100 characters or less"
+        
+        if not error:
+            db.update_user(g.user["id"], username=username, display_name=display_name)
+            g.user = db.get_user_by_id(g.user["id"])
+            success = "Profile updated"
+    
+    return render_template("profile.html", error=error, success=success)
+
+
 @app.errorhandler(401)
 def unauthorized(e):
     return render_template("errors/401.html"), 401

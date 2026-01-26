@@ -285,6 +285,33 @@ section h2 {
     margin-bottom: var(--spacing-lg);
 }
 
+/* Alerts */
+.alert {
+    padding: var(--spacing-md);
+    border-radius: 4px;
+    margin-bottom: var(--spacing-md);
+}
+
+.alert-error {
+    background: #fef2f2;
+    color: var(--color-negative);
+    border: 1px solid #fecaca;
+}
+
+.alert-success {
+    background: #f0fdf4;
+    color: var(--color-positive);
+    border: 1px solid #bbf7d0;
+}
+
+/* Form hints */
+.form-hint {
+    display: block;
+    margin-top: var(--spacing-xs);
+    font-size: 0.75rem;
+    color: var(--color-muted);
+}
+
 /* Responsive */
 @media (max-width: 600px) {
     .nav-header {
