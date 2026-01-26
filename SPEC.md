@@ -9,6 +9,7 @@ A web application for tracking shared expenses among groups of users. Users can 
 ## Tech Stack
 
 - **Backend**: Python with Flask, served via Gunicorn + systemd
+- **Package management**: uv (no pip/conda)
 - **Database**: SQLite with raw SQL (no ORM)
 - **Frontend**: HTMX (latest) + minimal CSS
 - **Auth**: exe.dev headers (`X-ExeDev-UserID`, `X-ExeDev-Email`)
@@ -64,7 +65,7 @@ Special exe.dev URLs:
 ## Implementation Checklist
 
 ### Setup
-- [ ] Project structure, requirements.txt
+- [ ] Project structure, pyproject.toml (uv)
 - [ ] Database schema (schema.sql) with PRAGMA foreign_keys = ON
 - [ ] Database connection helper (db.py)
 - [ ] Flask app with middleware for auth (app.py)
@@ -620,7 +621,8 @@ heist/
 │       ├── balances.html
 │       ├── expenses_list.html
 │       └── activity.html
-├── requirements.txt
+├── pyproject.toml      # uv project config & dependencies
+├── uv.lock             # lockfile
 ├── gunicorn.conf.py
 └── heist.service       # systemd unit file
 ```
@@ -666,13 +668,15 @@ heist/
 
 ```bash
 cd heist
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python -c "from db import init_db; init_db()"
+
+# Install dependencies with uv
+uv sync
+
+# Initialize database
+uv run python -c "from db import init_db; init_db()"
 
 # Terminal 1: Run Gunicorn
-gunicorn -b 127.0.0.1:8000 app:app --reload
+uv run gunicorn -b 127.0.0.1:8000 app:app --reload
 
 # Terminal 2: Run mitmdump for auth headers
 mitmdump \
