@@ -141,30 +141,30 @@ Goal: Read-only admin panel for system oversight.
 
 ---
 
-## Phase 13: Multiple Payers
+## Phase 13: Multiple Payers ✅
 Goal: Support expenses paid by multiple people.
 
-- [ ] "Split payment" toggle on expense form
-- [ ] Multiple payers UI (add/remove payers, individual amounts)
-- [ ] Total calculated from payer amounts
-- [ ] "Single payer" link to collapse back
-- [ ] Update expense creation/editing to handle multiple payers
+- [x] "Split payment" toggle on expense form
+- [x] Multiple payers UI (add/remove payers, individual amounts)
+- [x] Total calculated from payer amounts
+- [x] "Single payer" link to collapse back
+- [x] Update expense creation/editing to handle multiple payers
 
-## Phase 14: Settlement Management
+## Phase 14: Settlement Management ✅
 Goal: Full CRUD for settlements.
 
-- [ ] Settlement detail page (`/settlements/<id>`)
-- [ ] Edit settlement form (`/settlements/<id>/edit`)
-- [ ] Update settlement (`POST /settlements/<id>`)
-- [ ] Delete settlement (`POST /settlements/<id>/delete`)
-- [ ] Show exchange rate in settlement form
+- [x] Settlement detail page (`/settlements/<id>`)
+- [x] Edit settlement form (`/settlements/<id>/edit`)
+- [x] Update settlement (`POST /settlements/<id>`)
+- [x] Delete settlement (`POST /settlements/<id>/delete`)
+- [ ] Show exchange rate in settlement form (deferred)
 
-## Phase 15: Two-Press Delete
+## Phase 15: Two-Press Delete ✅
 Goal: Safer deletion with confirmation.
 
-- [ ] Two-press delete for expenses (first press shows "Confirm", second deletes)
-- [ ] Two-press delete for settlements
-- [ ] Client-side JS for state management
+- [x] Two-press delete for expenses (first press shows "Confirm", second deletes)
+- [x] Two-press delete for settlements
+- [x] Client-side JS for state management
 
 ## Phase 16: HTMX Partials
 Goal: Partial page updates without full reload.
