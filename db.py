@@ -596,6 +596,62 @@ def get_group_settlements(group_id):
         return [dict(row) for row in rows]
 
 
+def get_settlement_by_id(settlement_id):
+    """Get a settlement by ID with payer and receiver info."""
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT s.*,
+                   payer.display_name as payer_display_name, payer.username as payer_username, payer.email as payer_email,
+                   receiver.display_name as receiver_display_name, receiver.username as receiver_username, receiver.email as receiver_email
+            FROM settlements s
+            JOIN users payer ON s.paid_by = payer.id
+            JOIN users receiver ON s.paid_to = receiver.id
+            WHERE s.id = ?
+            """,
+            (settlement_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def update_settlement(
+    settlement_id,
+    paid_by,
+    paid_to,
+    amount_cents,
+    currency,
+    note,
+    settlement_date,
+    updated_by,
+):
+    """Update a settlement."""
+    with get_db() as conn:
+        conn.execute(
+            """
+            UPDATE settlements
+            SET paid_by = ?, paid_to = ?, amount_cents = ?, currency = ?,
+                note = ?, settlement_date = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (
+                paid_by,
+                paid_to,
+                amount_cents,
+                currency,
+                note,
+                settlement_date,
+                updated_by,
+                settlement_id,
+            ),
+        )
+
+
+def delete_settlement(settlement_id):
+    """Delete a settlement."""
+    with get_db() as conn:
+        conn.execute("DELETE FROM settlements WHERE id = ?", (settlement_id,))
+
+
 def is_admin(user_id):
     """Check if user is an admin."""
     with get_db() as conn:

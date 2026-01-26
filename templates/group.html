@@ -122,7 +122,7 @@
     {% if settlements %}
     <div class="stack">
         {% for settlement in settlements %}
-        <div class="card flex flex-between flex-center">
+        <a href="{{ url_for('view_settlement', settlement_id=settlement.id) }}" class="card flex flex-between flex-center" style="text-decoration: none; color: inherit;">
             <div class="flex flex-col gap-xs">
                 <strong>{{ settlement.payer_display_name or settlement.payer_username or settlement.payer_email }}</strong>
                 <span class="text-sm muted">
@@ -132,7 +132,7 @@
                 </span>
             </div>
             <span class="font-semibold balance-positive">{{ '%.2f' % (settlement.amount_cents / 100) }} {{ '€' if settlement.currency == 'EUR' else '£' if settlement.currency == 'GBP' else '$' }}</span>
-        </div>
+        </a>
         {% endfor %}
     </div>
     {% else %}

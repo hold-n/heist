@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Settlement - Heist{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>Settlement</h1>
+    <div>
+        <a href="{{ url_for('edit_settlement', settlement_id=settlement.id) }}" class="btn btn-muted">Edit</a>
+        <a href="{{ url_for('view_group', group_id=group.id) }}" class="btn btn-muted">Back to group</a>
+    </div>
+</div>
+
+<div class="card p-lg">
+    <div class="text-2xl font-semibold mb-lg text-center">
+        {{ format_amount(settlement.amount_cents, settlement.currency) }}
+    </div>
+    
+    <div class="flex flex-between mb-lg pb-lg border-b">
+        <div class="text-center" style="flex: 1;">
+            <div class="text-sm muted mb-xs">Paid by</div>
+            <div class="font-semibold">
+                {{ settlement.payer_display_name or settlement.payer_username or settlement.payer_email }}
+            </div>
+        </div>
+        <div class="text-center text-2xl muted" style="padding: 0 var(--s-lg);">→</div>
+        <div class="text-center" style="flex: 1;">
+            <div class="text-sm muted mb-xs">Received by</div>
+            <div class="font-semibold">
+                {{ settlement.receiver_display_name or settlement.receiver_username or settlement.receiver_email }}
+            </div>
+        </div>
+    </div>
+    
+    <div class="stack-sm">
+        {% if settlement.note %}
+        <div class="flex flex-between">
+            <span class="muted">Note</span>
+            <span>{{ settlement.note }}</span>
+        </div>
+        {% endif %}
+        <div class="flex flex-between">
+            <span class="muted">Date</span>
+            <span>{{ settlement.settlement_date[:10] if settlement.settlement_date else 'Not specified' }}</span>
+        </div>
+        <div class="flex flex-between">
+            <span class="muted">Group</span>
+            <a href="{{ url_for('view_group', group_id=group.id) }}">{{ group.name }}</a>
+        </div>
+    </div>
+</div>
+
+<form method="POST" action="{{ url_for('delete_settlement', settlement_id=settlement.id) }}" 
+      class="mt-lg text-center" id="delete-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="button" class="btn btn-muted" id="delete-btn" onclick="confirmDelete()">Delete settlement</button>
+</form>
+
+<script>
+let deleteConfirmed = false;
+function confirmDelete() {
+    const btn = document.getElementById('delete-btn');
+    if (!deleteConfirmed) {
+        btn.textContent = 'Confirm delete';
+        btn.style.background = '#991B1B';
+        btn.style.color = 'white';
+        deleteConfirmed = true;
+    } else {
+        document.getElementById('delete-form').submit();
+    }
+}
+</script>
+{% endblock %}

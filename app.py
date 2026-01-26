@@ -976,6 +976,125 @@ def new_settlement(group_id):
     )
 
 
+@app.route("/settlements/<settlement_id>")
+def view_settlement(settlement_id):
+    """View settlement detail."""
+    settlement = db.get_settlement_by_id(settlement_id)
+    if not settlement:
+        abort(404)
+
+    if not db.is_group_member(settlement["group_id"], g.user["id"]):
+        abort(403)
+
+    group = db.get_group_by_id(settlement["group_id"])
+    return render_template(
+        "settlement.html",
+        settlement=settlement,
+        group=group,
+        format_amount=bal.format_amount,
+    )
+
+
+@app.route("/settlements/<settlement_id>/edit", methods=["GET", "POST"])
+def edit_settlement(settlement_id):
+    """Edit settlement form."""
+    settlement = db.get_settlement_by_id(settlement_id)
+    if not settlement:
+        abort(404)
+
+    group = db.get_group_by_id(settlement["group_id"])
+    if not db.is_group_member(group["id"], g.user["id"]):
+        abort(403)
+
+    members = db.get_group_members(group["id"])
+    error = None
+
+    if request.method == "POST":
+        paid_by = request.form.get("paid_by")
+        paid_to = request.form.get("paid_to")
+        amount_str = request.form.get("amount", "").strip()
+        currency = request.form.get("currency", group["default_currency"])
+        note = request.form.get("note", "").strip()
+        settlement_date = request.form.get("settlement_date")
+
+        if not paid_by or not paid_to:
+            error = "Select both payer and receiver"
+        elif paid_by == paid_to:
+            error = "Payer and receiver must be different"
+        elif not amount_str:
+            error = "Amount is required"
+        elif currency not in ("EUR", "GBP", "USD"):
+            error = "Invalid currency"
+        else:
+            try:
+                amount = float(amount_str)
+                if amount <= 0:
+                    error = "Amount must be positive"
+                elif amount > 999999999.99:
+                    error = "Amount too large"
+                else:
+                    amount_cents = round(amount * 100)
+            except ValueError:
+                error = "Invalid amount"
+
+        if not error:
+            db.update_settlement(
+                settlement_id=settlement_id,
+                paid_by=paid_by,
+                paid_to=paid_to,
+                amount_cents=amount_cents,
+                currency=currency,
+                note=note,
+                settlement_date=settlement_date,
+                updated_by=g.user["id"],
+            )
+
+            events.append_event(
+                event_type="settlement_updated",
+                aggregate_type="group",
+                aggregate_id=group["id"],
+                payload={
+                    "settlement_id": settlement_id,
+                    "amount": bal.format_amount(amount_cents, currency),
+                },
+                actor_id=g.user["id"],
+            )
+
+            return redirect(url_for("view_settlement", settlement_id=settlement_id))
+
+    return render_template(
+        "settlement_form.html",
+        group=group,
+        members=members,
+        settlement=settlement,
+        error=error,
+    )
+
+
+@app.route("/settlements/<settlement_id>/delete", methods=["POST"])
+def delete_settlement(settlement_id):
+    """Delete settlement."""
+    settlement = db.get_settlement_by_id(settlement_id)
+    if not settlement:
+        abort(404)
+
+    if not db.is_group_member(settlement["group_id"], g.user["id"]):
+        abort(403)
+
+    group_id = settlement["group_id"]
+    db.delete_settlement(settlement_id)
+
+    events.append_event(
+        event_type="settlement_deleted",
+        aggregate_type="group",
+        aggregate_id=group_id,
+        payload={"settlement_id": settlement_id},
+        actor_id=g.user["id"],
+    )
+
+    return redirect(url_for("view_group", group_id=group_id))
+
+
 @app.route("/api/exchange-rates")
 def api_exchange_rates():
     """Get current exchange rates."""

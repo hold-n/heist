@@ -1,8 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Record Settlement - {{ group.name }} - Heist{% endblock %}
+{% block title %}{{ 'Edit' if settlement else 'Record' }} Settlement - {{ group.name }} - Heist{% endblock %}
 {% block content %}
 <div class="page-title">
-    <h1>Record Settlement</h1>
+    <h1>{{ 'Edit' if settlement else 'Record' }} Settlement</h1>
+    {% if settlement %}
+    <a href="{{ url_for('view_settlement', settlement_id=settlement.id) }}" class="btn btn-muted">Cancel</a>
+    {% else %}
+    <a href="{{ url_for('view_group', group_id=group.id) }}" class="btn btn-muted">Cancel</a>
+    {% endif %}
 </div>
 
 {% if error %}
@@ -17,7 +22,7 @@
         <select name="paid_by" id="paid_by" required>
             <option value="">Select person who paid...</option>
             {% for member in members %}
-            <option value="{{ member.id }}">{{ member.display_name or member.username or member.email }}</option>
+            <option value="{{ member.id }}" {{ 'selected' if settlement and settlement.paid_by == member.id }}>{{ member.display_name or member.username or member.email }}</option>
             {% endfor %}
         </select>
     </div>
@@ -27,7 +32,7 @@
         <select name="paid_to" id="paid_to" required>
             <option value="">Select person who received...</option>
             {% for member in members %}
-            <option value="{{ member.id }}">{{ member.display_name or member.username or member.email }}</option>
+            <option value="{{ member.id }}" {{ 'selected' if settlement and settlement.paid_to == member.id }}>{{ member.display_name or member.username or member.email }}</option>
             {% endfor %}
         </select>
     </div>
@@ -35,36 +40,44 @@
     <div class="row gap-md mb-md">
         <div class="field flex-1 mb-0">
             <label for="amount">Amount</label>
-            <input type="number" name="amount" id="amount" step="0.01" min="0.01" placeholder="0.00" required>
+            <input type="number" name="amount" id="amount" step="0.01" min="0.01" placeholder="0.00" required
+                   value="{{ '%.2f' % (settlement.amount_cents / 100) if settlement else '' }}">
         </div>
         <div class="field mb-0" style="width: 100px;">
             <label for="currency">Currency</label>
             <select name="currency" id="currency">
-                <option value="EUR" {{ 'selected' if group.default_currency == 'EUR' else '' }}>EUR</option>
-                <option value="GBP" {{ 'selected' if group.default_currency == 'GBP' else '' }}>GBP</option>
-                <option value="USD" {{ 'selected' if group.default_currency == 'USD' else '' }}>USD</option>
+                <option value="EUR" {{ 'selected' if (settlement.currency if settlement else group.default_currency) == 'EUR' }}>EUR</option>
+                <option value="GBP" {{ 'selected' if (settlement.currency if settlement else group.default_currency) == 'GBP' }}>GBP</option>
+                <option value="USD" {{ 'selected' if (settlement.currency if settlement else group.default_currency) == 'USD' }}>USD</option>
             </select>
         </div>
     </div>
 
     <div class="field">
         <label for="settlement_date">Date</label>
-        <input type="datetime-local" name="settlement_date" id="settlement_date">
+        <input type="datetime-local" name="settlement_date" id="settlement_date"
+               value="{{ settlement.settlement_date[:16] if settlement and settlement.settlement_date else '' }}">
     </div>
 
     <div class="field">
         <label for="note">Note (optional)</label>
-        <input type="text" name="note" id="note" placeholder="e.g., Bank transfer" maxlength="500">
+        <input type="text" name="note" id="note" placeholder="e.g., Bank transfer" maxlength="500"
+               value="{{ settlement.note if settlement else '' }}">
     </div>
 
     <div class="row gap-sm mt-lg">
-        <button type="submit" class="btn btn-primary">Record settlement</button>
+        <button type="submit" class="btn btn-primary">{{ 'Save changes' if settlement else 'Record settlement' }}</button>
+        {% if settlement %}
+        <a href="{{ url_for('view_settlement', settlement_id=settlement.id) }}" class="btn btn-muted">Cancel</a>
+        {% else %}
         <a href="{{ url_for('view_group', group_id=group.id) }}" class="btn btn-muted">Cancel</a>
+        {% endif %}
     </div>
 </form>
 
 <script>
-// Default date to now in local timezone
+{% if not settlement %}
 document.getElementById('settlement_date').value = new Date().toISOString().slice(0, 16);
+{% endif %}
 </script>
 {% endblock %}
