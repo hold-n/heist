@@ -6,9 +6,8 @@ After=network.target
 User=exedev
 Group=exedev
 WorkingDirectory=/home/exedev/heist
-Environment="PATH=/home/exedev/heist/venv/bin"
 Environment="SECRET_KEY=change-this-in-production"
-ExecStart=/home/exedev/heist/venv/bin/gunicorn -c gunicorn.conf.py app:app
+ExecStart=/usr/local/bin/uv run gunicorn -c gunicorn.conf.py app:app
 Restart=always
 RestartSec=3
 

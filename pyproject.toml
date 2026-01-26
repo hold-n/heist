@@ -1,0 +1,14 @@
+[project]
+name = "heist"
+version = "0.1.0"
+description = "Expense splitting app"
+requires-python = ">=3.12"
+dependencies = [
+    "flask>=3.0.0",
+    "flask-session>=0.8.0",
+    "flask-wtf>=1.2.1",
+    "gunicorn>=21.2.0",
+]
+
+[tool.uv]
+dev-dependencies = []
