@@ -166,13 +166,13 @@ Goal: Safer deletion with confirmation.
 - [x] Two-press delete for settlements
 - [x] Client-side JS for state management
 
-## Phase 16: HTMX Partials
+## Phase 16: HTMX Partials ✅
 Goal: Partial page updates without full reload.
 
-- [ ] `GET /groups/<id>/balances` partial
-- [ ] `GET /groups/<id>/expenses-list` partial
-- [ ] `GET /groups/<id>/activity` partial
-- [ ] Wire up HTMX in templates
+- [x] `GET /groups/<id>/balances` partial
+- [x] `GET /groups/<id>/expenses-list` partial
+- [x] `GET /groups/<id>/activity` partial
+- [x] Wire up HTMX in templates (refresh button for balances)
 
 ## Phase 17: Timezone Handling
 Goal: Proper UTC storage with local display.
