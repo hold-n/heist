@@ -1,6 +1,7 @@
 """Event store for hybrid event sourcing."""
 
 import json
+
 from db import get_db
 
 
@@ -69,12 +70,7 @@ def format_event_message(event: dict, member_lookup: dict) -> str:
     def get_name(user_id: str) -> str:
         if user_id in member_lookup:
             m = member_lookup[user_id]
-            return (
-                m.get("display_name")
-                or m.get("username")
-                or m.get("email")
-                or "Unknown"
-            )
+            return m.get("display_name") or m.get("username") or m.get("email") or "Unknown"
         return payload.get("user_name", payload.get("user_email", "Unknown"))
 
     messages = {
@@ -101,6 +97,6 @@ def format_event_message(event: dict, member_lookup: dict) -> str:
     if formatter:
         try:
             return formatter()
-        except Exception:
+        except (KeyError, TypeError):
             return f"{actor_name} performed {event_type}"
     return f"{actor_name} performed {event_type}"

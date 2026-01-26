@@ -16,3 +16,42 @@ dev = [
     "ruff>=0.14.14",
     "ty>=0.0.13",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # pyflakes
+    "I",      # isort
+    "B",      # flake8-bugbear
+    "C4",     # flake8-comprehensions
+    "UP",     # pyupgrade
+    "SIM",    # flake8-simplify
+    "PIE",    # flake8-pie
+    "RET",    # flake8-return
+    "PTH",    # flake8-use-pathlib
+    "PL",     # pylint
+    "RUF",    # ruff-specific
+    "PERF",   # perflint
+    "LOG",    # flake8-logging
+    "G",      # flake8-logging-format
+    "TRY",    # tryceratops
+    "FLY",    # flynt
+    "FURB",   # refurb
+]
+ignore = [
+    "PLR0913",  # too many arguments - common in Flask routes
+    "PLR2004",  # magic value comparison
+    "TRY003",   # long exception messages
+    "E501",     # line too long - handled by formatter
+    "PLR0912",  # too many branches - Flask routes can be complex
+    "PLR0915",  # too many statements
+    "PLR0911",  # too many return statements
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests.py" = ["PLR0915", "PLR0912", "PLC0415", "SIM105", "TRY300", "RUF059"]  # allow complex test patterns

@@ -13,7 +13,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-
 BASE_URL = "http://localhost:8000"
 
 
@@ -24,9 +23,7 @@ class TestClient:
         self.email = email
         self.cookies: dict[str, str] = {}
 
-    def _request(
-        self, method: str, path: str, data: dict | None = None
-    ) -> tuple[int, str, dict]:
+    def _request(self, method: str, path: str, data: dict | None = None) -> tuple[int, str, dict]:
         """Make HTTP request, return (status, body, headers)."""
         url = f"{BASE_URL}{path}"
 

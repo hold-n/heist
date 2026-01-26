@@ -23,7 +23,7 @@ def get_db():
     try:
         yield conn
         conn.commit()
-    except Exception:
+    except BaseException:
         conn.rollback()
         raise
     finally:
@@ -42,7 +42,6 @@ def generate_uuid():
     return str(uuid.uuid4())
 
 
-# User queries
 def get_user_by_email(email):
     """Find user by email."""
     with get_db() as conn:
@@ -73,13 +72,12 @@ def get_or_create_user(email):
     return create_user(email)
 
 
-# Group queries
 def get_user_groups(user_id):
     """Get all groups a user belongs to."""
     with get_db() as conn:
         rows = conn.execute(
             """
-            SELECT g.*, 
+            SELECT g.*,
                    (SELECT COUNT(*) FROM group_members WHERE group_id = g.id) as member_count
             FROM groups g
             JOIN group_members gm ON g.id = gm.group_id
@@ -127,13 +125,10 @@ def update_user(user_id, username=None, display_name=None):
 def get_user_by_username(username):
     """Find user by username."""
     with get_db() as conn:
-        row = conn.execute(
-            "SELECT * FROM users WHERE username = ?", (username,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
         return dict(row) if row else None
 
 
-# Group queries
 def create_group(name, default_currency, created_by):
     """Create a new group."""
     group_id = generate_uuid()
@@ -232,9 +227,7 @@ def count_managers(group_id):
 def get_group_by_invite_token(token):
     """Get group by invite token."""
     with get_db() as conn:
-        row = conn.execute(
-            "SELECT * FROM groups WHERE invite_token = ?", (token,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM groups WHERE invite_token = ?", (token,)).fetchone()
         return dict(row) if row else None
 
 
@@ -273,13 +266,10 @@ def regenerate_invite_token(group_id):
     """Generate a new invite token for a group."""
     new_token = generate_uuid()
     with get_db() as conn:
-        conn.execute(
-            "UPDATE groups SET invite_token = ? WHERE id = ?", (new_token, group_id)
-        )
+        conn.execute("UPDATE groups SET invite_token = ? WHERE id = ?", (new_token, group_id))
     return new_token
 
 
-# Invite queries
 def create_invite(group_id, invited_user_id, invited_by):
     """Create a group invite."""
     invite_id = generate_uuid()
@@ -294,9 +284,7 @@ def create_invite(group_id, invited_user_id, invited_by):
 def get_invite_by_id(invite_id):
     """Get invite by ID."""
     with get_db() as conn:
-        row = conn.execute(
-            "SELECT * FROM group_invites WHERE id = ?", (invite_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM group_invites WHERE id = ?", (invite_id,)).fetchone()
         return dict(row) if row else None
 
 
@@ -362,7 +350,6 @@ def cancel_invite(invite_id):
         )
 
 
-# Expense queries
 def create_expense(
     group_id,
     total_amount_cents,
@@ -428,14 +415,11 @@ def create_expense(
 def get_expense_by_id(expense_id):
     """Get expense by ID with payers and splits."""
     with get_db() as conn:
-        row = conn.execute(
-            "SELECT * FROM expenses WHERE id = ?", (expense_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM expenses WHERE id = ?", (expense_id,)).fetchone()
         if not row:
             return None
         expense = dict(row)
 
-        # Get payers
         payers = conn.execute(
             """
             SELECT ep.*, u.display_name, u.username, u.email
@@ -447,7 +431,6 @@ def get_expense_by_id(expense_id):
         ).fetchall()
         expense["payers"] = [dict(p) for p in payers]
 
-        # Get splits
         splits = conn.execute(
             """
             SELECT es.*, u.display_name, u.username, u.email
@@ -510,8 +493,8 @@ def update_expense(
     with get_db() as conn:
         conn.execute(
             """
-            UPDATE expenses 
-            SET total_amount_cents = ?, currency = ?, description = ?, expense_date = ?, 
+            UPDATE expenses
+            SET total_amount_cents = ?, currency = ?, description = ?, expense_date = ?,
                 split_type = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ?
             WHERE id = ?
         """,
@@ -526,11 +509,9 @@ def update_expense(
             ),
         )
 
-        # Delete old payers and splits
         conn.execute("DELETE FROM expense_payers WHERE expense_id = ?", (expense_id,))
         conn.execute("DELETE FROM expense_splits WHERE expense_id = ?", (expense_id,))
 
-        # Insert new ones
         for payer in payers:
             conn.execute(
                 """
@@ -563,7 +544,6 @@ def delete_expense(expense_id):
         conn.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
 
 
-# Settlement queries
 def create_settlement(
     group_id,
     paid_by,
@@ -602,7 +582,7 @@ def get_group_settlements(group_id):
     with get_db() as conn:
         rows = conn.execute(
             """
-            SELECT s.*, 
+            SELECT s.*,
                    payer.display_name as payer_display_name, payer.username as payer_username, payer.email as payer_email,
                    receiver.display_name as receiver_display_name, receiver.username as receiver_username, receiver.email as receiver_email
             FROM settlements s
@@ -616,7 +596,6 @@ def get_group_settlements(group_id):
         return [dict(row) for row in rows]
 
 
-# Admin queries
 def is_admin(user_id):
     """Check if user is an admin."""
     with get_db() as conn:
@@ -640,9 +619,7 @@ def get_all_users(search=None):
                 (f"%{search}%", f"%{search}%", f"%{search}%"),
             ).fetchall()
         else:
-            rows = conn.execute(
-                "SELECT * FROM users ORDER BY created_at DESC"
-            ).fetchall()
+            rows = conn.execute("SELECT * FROM users ORDER BY created_at DESC").fetchall()
         return [dict(row) for row in rows]
 
 
@@ -697,9 +674,7 @@ def get_system_stats():
         stats["users"] = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         stats["groups"] = conn.execute("SELECT COUNT(*) FROM groups").fetchone()[0]
         stats["expenses"] = conn.execute("SELECT COUNT(*) FROM expenses").fetchone()[0]
-        stats["settlements"] = conn.execute(
-            "SELECT COUNT(*) FROM settlements"
-        ).fetchone()[0]
+        stats["settlements"] = conn.execute("SELECT COUNT(*) FROM settlements").fetchone()[0]
         stats["events"] = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
         return stats
 

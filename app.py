@@ -1,50 +1,63 @@
 """Heist - Expense Splitting App."""
 
-import os
-from flask import Flask, render_template, request, g, redirect, url_for, abort, Response
-from flask_session import Session
-from flask_wtf.csrf import CSRFProtect
-
 import io
+import logging
+import os
+import re
 
 import qrcode
+from flask import (
+    Flask,
+    Response,
+    abort,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+from flask_session import Session
+from flask_wtf.csrf import CSRFProtect
+from qrcode.image.svg import SvgImage
 
-import db
 import balance as bal
-import exchange
+import db
 import events
+import exchange
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+)
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-prod")
 
-# Server-side sessions (filesystem)
 app.config["SESSION_TYPE"] = "filesystem"
 app.config["SESSION_FILE_DIR"] = "/tmp/heist_sessions"
 app.config["SESSION_PERMANENT"] = True
 app.config["SESSION_USE_SIGNER"] = True
 Session(app)
 
-# CSRF protection
 csrf = CSRFProtect(app)
 
 
 @app.before_request
 def authenticate():
     """Authenticate user from exe.dev headers or session."""
-    # Skip for static files
     if request.path.startswith("/static/"):
         return
 
-    # Check exe.dev headers
     email = request.headers.get("X-ExeDev-Email")
 
     if not email:
-        # No auth headers - reject request
         abort(401)
 
-    # Get or create user
     user = db.get_or_create_user(email)
     g.user = user
+    logger.info("User authenticated: %s", email)
 
 
 @app.context_processor
@@ -53,15 +66,12 @@ def inject_user():
     return {"current_user": getattr(g, "user", None)}
 
 
-# Routes
 @app.route("/")
 def index():
     """Groups list page."""
     groups = db.get_user_groups(g.user["id"])
     pending_invites = db.get_pending_invites(g.user["id"])
-    return render_template(
-        "groups.html", groups=groups, pending_invites=pending_invites
-    )
+    return render_template("groups.html", groups=groups, pending_invites=pending_invites)
 
 
 @app.route("/profile", methods=["GET", "POST"])
@@ -74,10 +84,7 @@ def profile():
         username = request.form.get("username", "").strip()
         display_name = request.form.get("display_name", "").strip()
 
-        # Validate username
         if username:
-            import re
-
             if len(username) < 3 or len(username) > 30:
                 error = "Username must be 3-30 characters"
             elif not re.match(r"^[a-zA-Z0-9_]+$", username):
@@ -112,19 +119,15 @@ def create_group():
     name = request.form.get("name", "").strip()
     default_currency = request.form.get("default_currency", "EUR")
 
-    # Validation
     if not name:
         return render_template("group_new.html", error="Group name is required")
     if len(name) > 100:
-        return render_template(
-            "group_new.html", error="Group name must be 100 characters or less"
-        )
+        return render_template("group_new.html", error="Group name must be 100 characters or less")
     if default_currency not in ("EUR", "GBP", "USD"):
         return render_template("group_new.html", error="Invalid currency")
 
     group = db.create_group(name, default_currency, g.user["id"])
-
-    # Log event
+    logger.info("Group created: %s by %s", group["id"], g.user["email"])
     events.append_event(
         event_type="group_created",
         aggregate_type="group",
@@ -143,7 +146,6 @@ def view_group(group_id):
     if not group:
         abort(404)
 
-    # Check membership
     if not db.is_group_member(group_id, g.user["id"]):
         abort(403)
 
@@ -180,7 +182,6 @@ def view_group(group_id):
     )
 
 
-# Group settings
 @app.route("/groups/<group_id>/settings", methods=["GET", "POST"])
 def group_settings(group_id):
     """Group settings page (creator only)."""
@@ -188,7 +189,6 @@ def group_settings(group_id):
     if not group:
         abort(404)
 
-    # Check membership and manager status
     if not db.is_group_member(group_id, g.user["id"]):
         abort(403)
     if not db.is_group_manager(group_id, g.user["id"]):
@@ -226,9 +226,7 @@ def group_settings(group_id):
                 error = "Please enter a username or email"
             else:
                 # Find user by username or email
-                user = db.get_user_by_username(identifier) or db.get_user_by_email(
-                    identifier
-                )
+                user = db.get_user_by_username(identifier) or db.get_user_by_email(identifier)
                 if not user:
                     error = "User not found. They need to log in at least once first."
                 elif db.is_group_member(group_id, user["id"]):
@@ -239,7 +237,6 @@ def group_settings(group_id):
                     db.create_invite(group_id, user["id"], g.user["id"])
                     success = f"Invite sent to {user['display_name'] or user['email']}"
 
-                    # Log event
                     events.append_event(
                         event_type="member_invited",
                         aggregate_type="group",
@@ -275,9 +272,7 @@ def join_group(token):
         abort(404)
 
     already_member = db.is_group_member(group["id"], g.user["id"])
-    return render_template(
-        "invite.html", group=group, token=token, already_member=already_member
-    )
+    return render_template("invite.html", group=group, token=token, already_member=already_member)
 
 
 @app.route("/invite/<token>/join", methods=["POST"])
@@ -289,7 +284,6 @@ def join_group_action(token):
 
     db.add_group_member(group["id"], g.user["id"])
 
-    # Log event
     events.append_event(
         event_type="member_joined",
         aggregate_type="group",
@@ -310,16 +304,11 @@ def group_invite_qr(group_id):
     if not db.is_group_member(group_id, g.user["id"]):
         abort(403)
 
-    invite_url = request.url_root.rstrip("/") + url_for(
-        "join_group", token=group["invite_token"]
-    )
+    invite_url = request.url_root.rstrip("/") + url_for("join_group", token=group["invite_token"])
 
     qr = qrcode.QRCode(version=1, box_size=10, border=2)
     qr.add_data(invite_url)
     qr.make(fit=True)
-
-    # Generate SVG
-    from qrcode.image.svg import SvgImage
 
     img = qr.make_image(image_factory=SvgImage)
     buf = io.BytesIO()
@@ -346,7 +335,6 @@ def leave_group(group_id):
     # TODO: Check balance is zero before allowing leave
     db.remove_group_member(group_id, g.user["id"])
 
-    # Log event
     events.append_event(
         event_type="member_left",
         aggregate_type="group",
@@ -372,13 +360,11 @@ def remove_member(group_id, user_id):
     if db.is_group_manager(group_id, user_id):
         return redirect(url_for("group_settings", group_id=group_id))
 
-    # Get user info for event
     removed_user = db.get_user_by_id(user_id)
 
     # TODO: Check balance is zero before allowing removal
     db.remove_group_member(group_id, user_id)
 
-    # Log event
     events.append_event(
         event_type="member_removed",
         aggregate_type="group",
@@ -409,7 +395,6 @@ def promote_member(group_id, user_id):
     promoted_user = db.get_user_by_id(user_id)
     db.promote_to_manager(group_id, user_id)
 
-    # Log event
     events.append_event(
         event_type="member_promoted",
         aggregate_type="group",
@@ -438,7 +423,6 @@ def step_down(group_id):
         # Can't step down if last manager
         return redirect(url_for("group_settings", group_id=group_id))
 
-    # Log event
     events.append_event(
         event_type="manager_stepped_down",
         aggregate_type="group",
@@ -462,7 +446,6 @@ def accept_invite(invite_id):
 
     db.accept_invite(invite_id)
 
-    # Log event
     events.append_event(
         event_type="invite_accepted",
         aggregate_type="group",
@@ -486,7 +469,6 @@ def decline_invite(invite_id):
 
     db.decline_invite(invite_id)
 
-    # Log event
     events.append_event(
         event_type="invite_declined",
         aggregate_type="group",
@@ -509,12 +491,10 @@ def cancel_invite(invite_id):
     if not db.is_group_manager(group["id"], g.user["id"]):
         abort(403)
 
-    # Get invited user info for event
     invited_user = db.get_user_by_id(invite["invited_user_id"])
 
     db.cancel_invite(invite_id)
 
-    # Log event
     events.append_event(
         event_type="invite_cancelled",
         aggregate_type="group",
@@ -529,7 +509,6 @@ def cancel_invite(invite_id):
     return redirect(url_for("group_settings", group_id=invite["group_id"]))
 
 
-# Expenses
 def calculate_splits(split_type, amount_cents, participant_ids, form, members):
     """Calculate split amounts based on split type. Returns (splits, error)."""
     splits = []
@@ -663,7 +642,6 @@ def new_expense(group_id):
         participant_ids = request.form.getlist("participants")
         split_type = request.form.get("split_type", "equal")
 
-        # Validation
         if not description:
             error = "Description is required"
         elif len(description) > 500:
@@ -684,7 +662,7 @@ def new_expense(group_id):
                 elif amount > 999999999.99:
                     error = "Amount too large"
                 else:
-                    amount_cents = int(round(amount * 100))
+                    amount_cents = round(amount * 100)
             except ValueError:
                 error = "Invalid amount"
 
@@ -707,8 +685,12 @@ def new_expense(group_id):
                 splits=splits,
                 created_by=g.user["id"],
             )
-
-            # Log event
+            logger.info(
+                "Expense created: %s in group %s by %s",
+                new_expense["id"],
+                group_id,
+                g.user["email"],
+            )
             events.append_event(
                 event_type="expense_created",
                 aggregate_type="group",
@@ -770,7 +752,6 @@ def edit_expense(expense_id):
         participant_ids = request.form.getlist("participants")
         split_type = request.form.get("split_type", "equal")
 
-        # Validation
         if not description:
             error = "Description is required"
         elif len(description) > 500:
@@ -791,7 +772,7 @@ def edit_expense(expense_id):
                 elif amount > 999999999.99:
                     error = "Amount too large"
                 else:
-                    amount_cents = int(round(amount * 100))
+                    amount_cents = round(amount * 100)
             except ValueError:
                 error = "Invalid amount"
 
@@ -815,7 +796,6 @@ def edit_expense(expense_id):
                 updated_by=g.user["id"],
             )
 
-            # Log event
             events.append_event(
                 event_type="expense_updated",
                 aggregate_type="group",
@@ -856,7 +836,6 @@ def delete_expense(expense_id):
 
     db.delete_expense(expense_id)
 
-    # Log event
     events.append_event(
         event_type="expense_deleted",
         aggregate_type="group",
@@ -872,7 +851,6 @@ def delete_expense(expense_id):
     return redirect(url_for("view_group", group_id=group_id))
 
 
-# Settlements
 @app.route("/groups/<group_id>/settlements/new", methods=["GET", "POST"])
 def new_settlement(group_id):
     """Create a new settlement."""
@@ -892,7 +870,6 @@ def new_settlement(group_id):
         note = request.form.get("note", "").strip()
         settlement_date = request.form.get("settlement_date")
 
-        # Validation
         error = None
         if not paid_by or not paid_to:
             error = "Please select both payer and receiver"
@@ -905,7 +882,7 @@ def new_settlement(group_id):
                 amount = float(amount_str)
                 if amount <= 0:
                     error = "Amount must be positive"
-                amount_cents = int(round(amount * 100))
+                amount_cents = round(amount * 100)
             except ValueError:
                 error = "Invalid amount"
 
@@ -927,8 +904,12 @@ def new_settlement(group_id):
             settlement_date=settlement_date,
             created_by=g.user["id"],
         )
-
-        # Log event
+        logger.info(
+            "Settlement created: %s in group %s by %s",
+            settlement_id,
+            group_id,
+            g.user["email"],
+        )
         events.append_event(
             event_type="settlement_created",
             aggregate_type="group",
@@ -951,14 +932,10 @@ def new_settlement(group_id):
     )
 
 
-# API endpoints
 @app.route("/api/exchange-rates")
 def api_exchange_rates():
     """Get current exchange rates."""
-    from flask import jsonify
-
     rates = exchange.get_cached_rates()
-    # Filter to supported currencies
     supported = {
         "EUR": rates.get("EUR", 1.0),
         "GBP": rates.get("GBP"),
@@ -967,7 +944,6 @@ def api_exchange_rates():
     return jsonify({"rates": supported, "base": "EUR"})
 
 
-# Admin routes
 def require_admin():
     """Check if current user is admin, abort 403 if not."""
     if not g.user or not db.is_admin(g.user["id"]):
@@ -1001,9 +977,7 @@ def admin_user_detail(user_id):
     groups = db.get_user_groups_admin(user_id)
     user_events = db.get_all_events(aggregate_type="user", limit=20)
     user_events = [e for e in user_events if e["actor_id"] == user_id][:20]
-    return render_template(
-        "admin/user_detail.html", user=user, groups=groups, events=user_events
-    )
+    return render_template("admin/user_detail.html", user=user, groups=groups, events=user_events)
 
 
 @app.route("/admin/groups")

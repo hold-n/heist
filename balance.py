@@ -1,6 +1,7 @@
 """Balance calculation for groups."""
 
 from db import get_db
+from exchange import convert_to_eur
 
 
 def calculate_balances(group_id: str) -> dict:
@@ -49,17 +50,13 @@ def calculate_balances(group_id: str) -> dict:
             for payer in payers:
                 user_id = payer["user_id"]
                 amount = payer["amount_cents"]
-                balances[currency][user_id] = (
-                    balances[currency].get(user_id, 0) + amount
-                )
+                balances[currency][user_id] = balances[currency].get(user_id, 0) + amount
 
             # For each split participant: they owe X
             for split in splits:
                 user_id = split["user_id"]
                 amount = split["owed_amount_cents"]
-                balances[currency][user_id] = (
-                    balances[currency].get(user_id, 0) - amount
-                )
+                balances[currency][user_id] = balances[currency].get(user_id, 0) - amount
 
         # Get all settlements for this group
         settlements = conn.execute(
@@ -84,9 +81,7 @@ def calculate_balances(group_id: str) -> dict:
 
         # Remove zero balances
         for currency in list(balances.keys()):
-            balances[currency] = {
-                uid: bal for uid, bal in balances[currency].items() if bal != 0
-            }
+            balances[currency] = {uid: bal for uid, bal in balances[currency].items() if bal != 0}
             if not balances[currency]:
                 del balances[currency]
 
@@ -126,8 +121,6 @@ def simplify_debts(group_id: str) -> list[dict]:
     Returns list of:
         {'from_id': user_id, 'to_id': user_id, 'amount_cents': int, 'currency': 'EUR'}
     """
-    from exchange import convert_to_eur
-
     balances = calculate_balances(group_id)
 
     # Convert all balances to EUR

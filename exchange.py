@@ -2,7 +2,7 @@
 
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from db import get_db
 
@@ -35,7 +35,7 @@ def fetch_ecb_rates() -> dict[str, float]:
 def update_cached_rates() -> dict[str, float]:
     """Fetch rates from ECB and cache in database."""
     rates = fetch_ecb_rates()
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
 
     with get_db() as conn:
         for currency, rate in rates.items():
@@ -62,12 +62,10 @@ def get_cached_rates() -> dict[str, float]:
             # Strip timezone info and compare as naive UTC
             clean_str = fetched_at_str.replace("+00:00", "").replace("Z", "")
             fetched_at = datetime.fromisoformat(clean_str)
-            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            now = datetime.now(UTC).replace(tzinfo=None)
             if now - fetched_at < timedelta(hours=CACHE_HOURS):
                 # Cache is fresh
-                rows = conn.execute(
-                    "SELECT currency, rate_to_eur FROM exchange_rates"
-                ).fetchall()
+                rows = conn.execute("SELECT currency, rate_to_eur FROM exchange_rates").fetchall()
                 return {r["currency"]: r["rate_to_eur"] for r in rows}
 
     # Cache is stale or empty, refresh
