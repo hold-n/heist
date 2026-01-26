@@ -1,9 +1,13 @@
 """Heist - Expense Splitting App."""
 
 import os
-from flask import Flask, render_template, request, g, redirect, url_for, abort
+from flask import Flask, render_template, request, g, redirect, url_for, abort, Response
 from flask_session import Session
 from flask_wtf.csrf import CSRFProtect
+
+import io
+
+import qrcode
 
 import db
 import balance as bal
@@ -295,6 +299,34 @@ def join_group_action(token):
     )
 
     return redirect(url_for("view_group", group_id=group["id"]))
+
+
+@app.route("/groups/<group_id>/invite-qr.svg")
+def group_invite_qr(group_id):
+    """Generate QR code SVG for group invite link."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    if not db.is_group_member(group_id, g.user["id"]):
+        abort(403)
+
+    invite_url = request.url_root.rstrip("/") + url_for(
+        "join_group", token=group["invite_token"]
+    )
+
+    qr = qrcode.QRCode(version=1, box_size=10, border=2)
+    qr.add_data(invite_url)
+    qr.make(fit=True)
+
+    # Generate SVG
+    from qrcode.image.svg import SvgImage
+
+    img = qr.make_image(image_factory=SvgImage)
+    buf = io.BytesIO()
+    img.save(buf)
+    buf.seek(0)
+
+    return Response(buf.getvalue(), mimetype="image/svg+xml")
 
 
 @app.route("/groups/<group_id>/leave", methods=["POST"])

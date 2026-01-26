@@ -44,6 +44,9 @@
         <input type="text" value="{{ invite_url }}" readonly id="invite-url" class="mono">
         <button type="button" class="btn btn-muted" onclick="navigator.clipboard.writeText(document.getElementById('invite-url').value)">Copy</button>
     </div>
+    <div class="mb-md">
+        <img src="{{ url_for('group_invite_qr', group_id=group.id) }}" alt="Invite QR Code" style="max-width: 200px; background: white; padding: 8px;">
+    </div>
     <form method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="regenerate_invite">
