@@ -151,6 +151,17 @@ Special exe.dev URLs:
 ### Activity Feed
 - [ ] Display activity feed in group view (query events table)
 
+### Admin Panel
+- [ ] is_admin flag on users table
+- [ ] Admin middleware (check is_admin, return 403 if not)
+- [ ] Admin link in nav (visible to admins only)
+- [ ] Dashboard with system stats
+- [ ] Users list with search
+- [ ] User detail (info, groups, activity)
+- [ ] Groups list with search
+- [ ] Group detail (info, members, expenses, balances)
+- [ ] Events log with filters
+
 ### UI/UX
 - [ ] Responsive layout (mobile + desktop)
 - [ ] Inter font
@@ -362,12 +373,45 @@ Separate page:
 - Future: telegram handle for notifications
 - Back link to groups list
 
+### 10. Admin Panel (`/admin`) - admins only
+
+**Dashboard (`/admin`)**
+- System stats: total users, groups, expenses, settlements
+- Link to users, groups, events
+
+**Users list (`/admin/users`)**
+- List all users with email, username, created_at
+- Search by email or username
+- Click → user detail
+
+**User detail (`/admin/users/<id>`)**
+- User info (email, username, display_name, created_at)
+- List of groups they belong to
+- Recent activity (events by this user)
+
+**Groups list (`/admin/groups`)**
+- List all groups with name, member count, created_at
+- Search by name
+- Click → group detail
+
+**Group detail (`/admin/groups/<id>`)**
+- Group info (name, currency, created_at)
+- Members list (with manager status)
+- Recent expenses and settlements
+- Balances summary
+
+**Events log (`/admin/events`)**
+- Chronological list of all events (most recent first)
+- Filter by event type, aggregate type
+- Search by aggregate_id
+
 ## UI Design Principles
 
 ### Navigation
 - **Persistent header**: Always visible, contains:
   - App name/logo (links to groups list)
   - Current user's username (links to profile)
+  - Admin link (only visible to admins)
 - **Back buttons**: On form pages and detail pages, link back to parent
 - **No breadcrumbs**: Keep it simple
 - **No hamburger menus**: Content scrolls, nav stays visible
@@ -453,6 +497,7 @@ CREATE TABLE users (
     email TEXT UNIQUE,  -- from exe.dev header, nullable in future
     display_name TEXT,
     telegram TEXT,  -- for future notifications
+    is_admin BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -575,6 +620,14 @@ POST /invites/<id>/decline              → Decline group invite
 POST /invites/<id>/cancel               → Cancel pending invite (managers only)
 GET  /profile                           → User profile page
 POST /profile                           → Update profile (username, display_name)
+
+# Admin (read-only, admins only)
+GET  /admin                     → Admin dashboard
+GET  /admin/users               → Users list
+GET  /admin/users/<id>          → User detail
+GET  /admin/groups              → Groups list
+GET  /admin/groups/<id>         → Group detail
+GET  /admin/events              → Events log
 ```
 
 ### HTMX Partials (return HTML fragments)
@@ -647,10 +700,17 @@ heist/
 │   ├── settlement_form.html  # Create/edit settlement
 │   ├── invite.html     # Join group
 │   ├── profile.html    # User profile
-│   └── partials/
-│       ├── balances.html
-│       ├── expenses_list.html
-│       └── activity.html
+│   ├── partials/
+│   │   ├── balances.html
+│   │   ├── expenses_list.html
+│   │   └── activity.html
+│   └── admin/
+│       ├── dashboard.html
+│       ├── users.html
+│       ├── user_detail.html
+│       ├── groups.html
+│       ├── group_detail.html
+│       └── events.html
 ├── pyproject.toml      # uv project config & dependencies
 ├── uv.lock             # lockfile
 ├── gunicorn.conf.py
@@ -694,6 +754,8 @@ heist/
 - Exception: `/invite/<token>` page is viewable without auth (but joining requires auth)
 - Users can only access groups they belong to
 - Only group managers can access settings, add/remove members, promote managers
+- Admin routes require is_admin=TRUE (return 403 otherwise)
+- Admin users set manually via database (no API)
 - SQL injection prevented via parameterized queries
 - CSRF protection: include `<input type="hidden" name="csrf_token" value="{{ csrf_token }}">` in all forms, validate on POST
 - Invite tokens are random UUIDs (unguessable)
