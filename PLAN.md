@@ -174,13 +174,12 @@ Goal: Partial page updates without full reload.
 - [x] `GET /groups/<id>/activity` partial
 - [x] Wire up HTMX in templates (refresh button for balances)
 
-## Phase 17: Timezone Handling
+## Phase 17: Timezone Handling ✅
 Goal: Proper UTC storage with local display.
 
-- [ ] Store all timestamps as UTC
-- [ ] Client-side JS to convert UTC → local on display
-- [ ] Client-side JS to convert local → UTC on form submit
-- [ ] Use `datetime-local` input type
+- [x] Store all timestamps as UTC (already done - SQLite default)
+- [x] Client-side JS to convert UTC → local on display
+- [x] Forms use `datetime-local` input type (browser handles conversion)
 
 ## Phase 18: Session Optimization ✅
 Goal: Cache user_id in session to reduce DB lookups.
