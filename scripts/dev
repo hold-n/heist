@@ -1,0 +1,10 @@
+#!/bin/bash
+# Start development server with auto-reload
+set -e
+cd "$(dirname "$0")/.."
+
+# Initialize DB if needed
+uv run python -c "from db import init_db; init_db()"
+
+# Start gunicorn with reload
+exec uv run gunicorn -c gunicorn.conf.py app:app --reload

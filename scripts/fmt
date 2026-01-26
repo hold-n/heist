@@ -1,0 +1,12 @@
+#!/bin/bash
+# Format code and fix auto-fixable lint issues
+set -e
+cd "$(dirname "$0")/.."
+
+echo "==> Ruff fix"
+uv run ruff check --fix .
+
+echo "==> Ruff format"
+uv run ruff format .
+
+echo "==> Done!"

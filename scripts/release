@@ -1,0 +1,22 @@
+#!/bin/bash
+# Release: run all checks, then deploy
+set -e
+cd "$(dirname "$0")/.."
+
+echo "==> Running checks..."
+./scripts/check
+
+echo "==> Syncing dependencies..."
+uv sync --frozen
+
+echo "==> Initializing database..."
+uv run python -c "from db import init_db; init_db()"
+
+echo "==> Installing systemd service..."
+sudo cp heist.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable heist
+sudo systemctl restart heist
+
+echo "==> Release complete!"
+sudo systemctl status heist --no-pager
