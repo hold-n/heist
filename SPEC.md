@@ -34,7 +34,15 @@ No login page needed - if someone can access the app, they're authenticated.
 **Sessions:**
 - Server-side, filesystem-backed (Flask-Session)
 - Cookie holds only session ID (not data)
-- Session stores: `user_id`, `timezone` (from browser)
+- Session stores: `user_id`
+
+**Why sessions?**
+Even though exe.dev headers arrive on every request, we use sessions because:
+1. **Database efficiency**: Avoid looking up user by email on every request. Session caches `user_id`.
+2. **Future-proofing**: When we add other auth methods (passkeys, OAuth), sessions provide consistent user identification regardless of auth method.
+3. **Request context**: Easy access to current user throughout request handling.
+
+Without sessions, we'd query the DB on every request to map email → user_id. With sessions, we do this once per session.
 
 For local development, use mitmdump to inject test headers:
 ```bash
@@ -69,7 +77,8 @@ Special exe.dev URLs:
 - [ ] Read exe.dev headers on each request
 - [ ] Auto-create user from email if not exists
 - [ ] Store user_id in session
-- [ ] User can set/change username
+- [ ] Profile page (`/profile`)
+- [ ] User can set/change username (unique)
 - [ ] User can set display name
 
 ### Groups
@@ -82,7 +91,7 @@ Special exe.dev URLs:
 - [ ] Generate invite link
 - [ ] Display invite QR code
 - [ ] Join via invite link
-- [ ] Invite user by username (creates pending invite)
+- [ ] Invite user by username or email (creates pending invite)
 - [ ] Accept/decline invite
 - [ ] Cancel pending invite (creator)
 - [ ] Leave group (if balance zero)
@@ -146,7 +155,7 @@ Special exe.dev URLs:
 - [ ] Empty states with same UI structure
 - [ ] Currency display: amount + symbol ("50.00 €")
 - [ ] Date display: YYYY-MM-DD HH:MM
-- [ ] Timezone conversion (UTC storage, browser TZ display)
+- [ ] Timezone conversion (UTC storage, client-side JS converts to/from local TZ)
 
 ---
 
@@ -160,7 +169,7 @@ Special exe.dev URLs:
 - Can belong to multiple groups
 
 **Adding users to groups:**
-- By username → sends group invite, user must accept
+- By username or email → sends group invite, user must accept
 - Invite link → user clicks to join directly  
 - QR code → displays invite link as QR, scannable to join
 
@@ -172,7 +181,8 @@ Special exe.dev URLs:
 - Groups are retained indefinitely (no deletion)
 
 ### Group Membership
-- Creator can add members by email (must exist in DB - i.e., must have logged in once)
+- Creator can invite members by username or email (must exist in DB - i.e., must have logged in once)
+- Invited user must accept the invite to join
 - Creator can generate magic invite links for anyone to join
 - Members can leave if their balance is zero
 - Creator can remove members if their balance is zero
@@ -265,7 +275,7 @@ Single scrollable page with sections:
 - Only accessible by group creator
 - Rename group
 - Change default currency
-- Invite member by username (sends invite, must accept)
+- Invite member by username or email (sends invite, must accept)
 - Magic invite link (copy button)
 - QR code for invite link
 - Pending invites list (can cancel)
@@ -311,6 +321,12 @@ Separate page:
 - Split breakdown (who owes what)
 - Edit button
 - Back to group link
+
+### 9. User Profile (`/profile`)
+- View/edit username (unique, for discovery)
+- View/edit display name
+- View email (from exe.dev, read-only for now)
+- Future: telegram handle for notifications
 
 ## UI Design Principles
 
@@ -366,17 +382,6 @@ CREATE TABLE users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Group invites (when adding by username)
-CREATE TABLE group_invites (
-    id INTEGER PRIMARY KEY,
-    group_id TEXT REFERENCES groups(id),
-    invited_user_id TEXT REFERENCES users(id),
-    invited_by TEXT REFERENCES users(id),
-    status TEXT NOT NULL DEFAULT 'pending',  -- 'pending', 'accepted', 'declined'
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    responded_at TIMESTAMP
-);
-
 -- Groups
 CREATE TABLE groups (
     id TEXT PRIMARY KEY,  -- UUID
@@ -395,6 +400,17 @@ CREATE TABLE group_members (
     PRIMARY KEY (group_id, user_id)
 );
 
+-- Group invites (when inviting by username/email)
+CREATE TABLE group_invites (
+    id TEXT PRIMARY KEY,  -- UUID
+    group_id TEXT REFERENCES groups(id),
+    invited_user_id TEXT REFERENCES users(id),
+    invited_by TEXT REFERENCES users(id),
+    status TEXT NOT NULL DEFAULT 'pending',  -- 'pending', 'accepted', 'declined'
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    responded_at TIMESTAMP
+);
+
 -- Expenses
 CREATE TABLE expenses (
     id TEXT PRIMARY KEY,  -- UUID
@@ -403,7 +419,7 @@ CREATE TABLE expenses (
     amount DECIMAL(10,2) NOT NULL,
     currency TEXT NOT NULL DEFAULT 'EUR',
     description TEXT,
-    expense_date DATE NOT NULL,
+    expense_date TIMESTAMP NOT NULL,  -- UTC, includes time
     split_type TEXT NOT NULL, -- 'equal', 'percentage', 'shares', 'exact'
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     created_by TEXT REFERENCES users(id),
@@ -429,7 +445,7 @@ CREATE TABLE settlements (
     amount DECIMAL(10,2) NOT NULL,
     currency TEXT NOT NULL DEFAULT 'EUR',
     note TEXT,
-    settlement_date DATE NOT NULL,
+    settlement_date TIMESTAMP NOT NULL,  -- UTC, includes time
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     created_by TEXT REFERENCES users(id)
 );
@@ -441,7 +457,7 @@ CREATE TABLE activity_log (
     user_id TEXT REFERENCES users(id), -- who performed the action
     action_type TEXT NOT NULL, -- 'expense_created', 'expense_updated', 'expense_deleted', 'settlement_created', 'member_joined', 'member_left', 'member_removed'
     target_type TEXT, -- 'expense', 'settlement', 'member'
-    target_id INTEGER,
+    target_id TEXT,  -- UUID of the target entity
     details TEXT, -- JSON with relevant details for display
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -476,10 +492,12 @@ GET  /invite/<token>            → Join group page
 POST /invite/<token>/join       → Join group (redirect to group)
 POST /groups/<id>/leave         → Leave group (redirect to groups list)
 POST /groups/<id>/members/<uid>/remove → Remove member (creator only)
-POST /groups/<id>/invite-by-username    → Send invite to user (creator only)
+POST /groups/<id>/invite              → Send invite to user by username or email (creator only)
 POST /invites/<id>/accept               → Accept group invite
 POST /invites/<id>/decline              → Decline group invite
 POST /groups/<id>/invites/<id>/cancel   → Cancel pending invite (creator only)
+GET  /profile                           → User profile page
+POST /profile                           → Update profile (username, display_name)
 ```
 
 ### HTMX Partials (return HTML fragments)
@@ -533,6 +551,7 @@ heist/
 │   ├── expense_form.html # Create/edit expense
 │   ├── settlement_form.html
 │   ├── invite.html     # Join group
+│   ├── profile.html    # User profile
 │   └── partials/
 │       ├── balances.html
 │       ├── expenses_list.html
@@ -544,10 +563,14 @@ heist/
 
 ## Date & Time Handling
 
-- All timestamps stored as UTC in database
-- Display format: `YYYY-MM-DD HH:MM`
-- Convert to user's timezone for display (detected from browser)
-- Date inputs use `YYYY-MM-DD` format
+- All timestamps stored as **UTC** in database
+- All API/form communication uses **UTC**
+- Display format: `YYYY-MM-DD HH:MM` in user's local timezone
+- Conversion happens **client-side** via JavaScript:
+  - On display: UTC → local timezone (as late as possible)
+  - On input: local timezone → UTC (as soon as possible)
+- Date/time inputs: HTML `datetime-local` input, JS converts to UTC before submit
+- No timezone stored on server - browser handles conversion
 
 ## Security
 
@@ -561,7 +584,7 @@ heist/
 ## Development Setup
 
 ```bash
-cd splitwise
+cd heist
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
@@ -583,7 +606,7 @@ mitmdump \
 ## Production Setup
 
 ```bash
-sudo cp splitwise.service /etc/systemd/system/
+sudo cp heist.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable heist
 sudo systemctl start heist
