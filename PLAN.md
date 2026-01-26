@@ -157,7 +157,7 @@ Goal: Full CRUD for settlements.
 - [x] Edit settlement form (`/settlements/<id>/edit`)
 - [x] Update settlement (`POST /settlements/<id>`)
 - [x] Delete settlement (`POST /settlements/<id>/delete`)
-- [ ] Show exchange rate in settlement form (deferred)
+- [x] Show exchange rate in settlement form
 
 ## Phase 15: Two-Press Delete ✅
 Goal: Safer deletion with confirmation.

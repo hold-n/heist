@@ -132,7 +132,7 @@ Special exe.dev URLs:
 - [x] Amount + currency
 - [x] Date picker
 - [x] Optional note
-- [ ] Show current exchange rate
+- [x] Show current exchange rate
 - [x] Edit settlement
 - [x] Delete settlement (two-press confirmation)
 
