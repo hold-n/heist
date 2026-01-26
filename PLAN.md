@@ -188,13 +188,6 @@ Goal: Cache user_id in session to reduce DB lookups.
 - [x] Check session before DB lookup on each request
 - [x] Invalidate session cache if user not found
 
-## Phase 19: Event Sourcing Writes
-Goal: True event sourcing where events drive state.
-
-- [ ] Refactor writes to: validate → insert event → update materialized tables
-- [ ] Event handlers that update materialized tables from events
-- [ ] Ensure consistency between events and materialized state
-
 ---
 
 ## Future Phases
