@@ -10,7 +10,24 @@
 </head>
 <body>
     <header class="header">
-        <a href="{{ url_for('index') }}" class="header-logo">Heist</a>
+        <a href="{{ url_for('index') }}" class="header-logo">
+            <svg class="header-chip" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="16" cy="16" r="15" fill="#5B21B6" stroke="#4c1d95" stroke-width="1"/>
+                <g fill="#ffffff">
+                    <rect x="15" y="1" width="2" height="4" rx="0.5"/>
+                    <rect x="15" y="27" width="2" height="4" rx="0.5"/>
+                    <rect x="1" y="15" width="4" height="2" rx="0.5"/>
+                    <rect x="27" y="15" width="4" height="2" rx="0.5"/>
+                    <rect x="5.5" y="5.5" width="2" height="4" rx="0.5" transform="rotate(45 6.5 7.5)"/>
+                    <rect x="24.5" y="5.5" width="2" height="4" rx="0.5" transform="rotate(-45 25.5 7.5)"/>
+                    <rect x="5.5" y="22.5" width="2" height="4" rx="0.5" transform="rotate(-45 6.5 24.5)"/>
+                    <rect x="24.5" y="22.5" width="2" height="4" rx="0.5" transform="rotate(45 25.5 24.5)"/>
+                </g>
+                <circle cx="16" cy="16" r="9" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+                <text x="16" y="20.5" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="12" font-weight="700" fill="#ffffff">H</text>
+            </svg>
+            Heist
+        </a>
         {% if current_user %}
         <a href="{{ url_for('profile') }}" class="header-user">
             {{ current_user.display_name or current_user.username or current_user.email }}

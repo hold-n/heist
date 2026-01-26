@@ -43,7 +43,8 @@ a { color: var(--c-accent); }
   background: var(--c-surface); border-bottom: 1px solid var(--c-border);
   position: sticky; top: 0; z-index: 100;
 }
-.header-logo { font-size: var(--text-xl); font-weight: 600; color: var(--c-accent); text-decoration: none; }
+.header-logo { display: flex; align-items: center; gap: var(--s-sm); font-size: var(--text-xl); font-weight: 600; color: var(--c-accent); text-decoration: none; }
+.header-chip { width: 28px; height: 28px; }
 .header-user { color: var(--c-text); text-decoration: none; font-size: var(--text-base); }
 .header-user:hover { color: var(--c-accent); }
 
