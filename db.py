@@ -131,3 +131,53 @@ def get_user_by_username(username):
             "SELECT * FROM users WHERE username = ?", (username,)
         ).fetchone()
         return dict(row) if row else None
+
+
+# Group queries
+def create_group(name, default_currency, created_by):
+    """Create a new group."""
+    group_id = generate_uuid()
+    invite_token = generate_uuid()
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO groups (id, name, default_currency, invite_token, created_by) VALUES (?, ?, ?, ?, ?)",
+            (group_id, name, default_currency, invite_token, created_by)
+        )
+        # Add creator as member
+        conn.execute(
+            "INSERT INTO group_members (group_id, user_id) VALUES (?, ?)",
+            (group_id, created_by)
+        )
+    return get_group_by_id(group_id)
+
+
+def get_group_by_id(group_id):
+    """Get group by ID."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM groups WHERE id = ?", (group_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_group_members(group_id):
+    """Get all members of a group."""
+    with get_db() as conn:
+        rows = conn.execute("""
+            SELECT u.*, gm.joined_at
+            FROM users u
+            JOIN group_members gm ON u.id = gm.user_id
+            WHERE gm.group_id = ?
+            ORDER BY gm.joined_at
+        """, (group_id,)).fetchall()
+        return [dict(row) for row in rows]
+
+
+def is_group_member(group_id, user_id):
+    """Check if user is a member of the group."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?",
+            (group_id, user_id)
+        ).fetchone()
+        return row is not None

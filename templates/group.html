@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} - Heist{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="group-header">
+        <div>
+            <h1>{{ group.name }}</h1>
+            <div class="group-meta">
+                {{ members|length }} member{{ 's' if members|length != 1 else '' }} • {{ group.default_currency }}
+            </div>
+        </div>
+        <div class="group-actions">
+            {% if is_creator %}
+            <a href="#" class="btn btn-secondary">Settings</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <section class="members-section">
+        <h2>Members</h2>
+        <div class="members-list">
+            {% for member in members %}
+            <div class="member-item">
+                <span class="member-name">{{ member.display_name or member.username or member.email }}</span>
+                {% if member.id == group.created_by %}
+                <span class="member-badge">Creator</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="balances-section">
+        <h2>Your Balances</h2>
+        <p class="empty-state">All settled up!</p>
+    </section>
+
+    <section class="expenses-section">
+        <div class="section-header">
+            <h2>Expenses</h2>
+            <a href="#" class="btn btn-primary">Add expense</a>
+        </div>
+        <p class="empty-state">No expenses yet</p>
+    </section>
+
+    <section class="activity-section">
+        <h2>Activity</h2>
+        <p class="empty-state">No activity yet</p>
+    </section>
+</div>
+{% endblock %}

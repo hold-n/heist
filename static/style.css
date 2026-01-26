@@ -312,6 +312,68 @@ section h2 {
     color: var(--color-muted);
 }
 
+/* Group Header */
+.group-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: var(--spacing-xl);
+    padding-bottom: var(--spacing-lg);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.group-header h1 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: var(--spacing-xs);
+}
+
+.group-header .group-meta {
+    font-size: 0.875rem;
+    color: var(--color-muted);
+}
+
+.group-actions {
+    display: flex;
+    gap: var(--spacing-sm);
+}
+
+/* Section Header */
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--spacing-md);
+}
+
+.section-header h2 {
+    margin-bottom: 0;
+}
+
+/* Members List */
+.members-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+}
+
+.member-item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    padding: var(--spacing-xs) var(--spacing-sm);
+    background: #f5f5f5;
+    border-radius: 4px;
+    font-size: 0.875rem;
+}
+
+.member-badge {
+    font-size: 0.625rem;
+    text-transform: uppercase;
+    color: var(--color-accent);
+    font-weight: 600;
+}
+
 /* Responsive */
 @media (max-width: 600px) {
     .nav-header {

@@ -21,13 +21,13 @@ Goal: App runs, authenticates users, shows empty groups list.
 - [x] systemd service
 - [x] Deploy & verify
 
-## Phase 2: User Profile
+## Phase 2: User Profile ✅
 Goal: Users can set username and display name.
 
-- [ ] Profile page (`/profile`)
-- [ ] Update username (unique, validated)
-- [ ] Update display name
-- [ ] Show email (read-only)
+- [x] Profile page (`/profile`)
+- [x] Update username (unique, validated)
+- [x] Update display name
+- [x] Show email (read-only)
 
 ## Phase 3: Groups CRUD
 Goal: Users can create groups and view them.
@@ -113,4 +113,4 @@ Goal: Error handling, edge cases, QR codes.
 ---
 
 ## Current Status
-**Phase 1 complete. Starting Phase 2.**
+**Phase 2 complete. Starting Phase 3.**

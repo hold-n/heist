@@ -89,6 +89,47 @@ def profile():
     return render_template("profile.html", error=error, success=success)
 
 
+@app.route("/groups/new")
+def new_group():
+    """Create group form."""
+    return render_template("group_new.html")
+
+
+@app.route("/groups", methods=["POST"])
+def create_group():
+    """Create a new group."""
+    name = request.form.get("name", "").strip()
+    default_currency = request.form.get("default_currency", "EUR")
+    
+    # Validation
+    if not name:
+        return render_template("group_new.html", error="Group name is required")
+    if len(name) > 100:
+        return render_template("group_new.html", error="Group name must be 100 characters or less")
+    if default_currency not in ("EUR", "GBP", "USD"):
+        return render_template("group_new.html", error="Invalid currency")
+    
+    group = db.create_group(name, default_currency, g.user["id"])
+    return redirect(url_for("view_group", group_id=group["id"]))
+
+
+@app.route("/groups/<group_id>")
+def view_group(group_id):
+    """View a single group."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    
+    # Check membership
+    if not db.is_group_member(group_id, g.user["id"]):
+        abort(403)
+    
+    members = db.get_group_members(group_id)
+    is_creator = group["created_by"] == g.user["id"]
+    
+    return render_template("group.html", group=group, members=members, is_creator=is_creator)
+
+
 @app.errorhandler(401)
 def unauthorized(e):
     return render_template("errors/401.html"), 401

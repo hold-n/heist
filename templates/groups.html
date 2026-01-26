@@ -4,7 +4,7 @@
 <div class="container">
     <div class="page-header">
         <h1>My Groups</h1>
-        <a href="{{ url_for('index') }}" class="btn btn-primary">Create group</a>
+        <a href="{{ url_for('new_group') }}" class="btn btn-primary">Create group</a>
     </div>
 
     {% if pending_invites %}
@@ -37,7 +37,7 @@
         {% if groups %}
         <div class="groups-list">
             {% for group in groups %}
-            <a href="#" class="group-card">
+            <a href="{{ url_for('view_group', group_id=group.id) }}" class="group-card">
                 <div class="group-info">
                     <strong>{{ group.name }}</strong>
                     <span class="group-meta">{{ group.member_count }} member{{ 's' if group.member_count != 1 else '' }}</span>
