@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+heist.db
+flask_session/
+.env

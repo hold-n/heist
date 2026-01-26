@@ -1,0 +1,99 @@
+-- Heist Database Schema
+-- Run with: sqlite3 heist.db < schema.sql
+
+-- Users (auto-created from exe.dev headers)
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,  -- UUID
+    username TEXT UNIQUE,  -- user-chosen, for discovery (nullable until set)
+    email TEXT UNIQUE,  -- from exe.dev header
+    display_name TEXT,
+    telegram TEXT,  -- for future notifications
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Groups
+CREATE TABLE IF NOT EXISTS groups (
+    id TEXT PRIMARY KEY,  -- UUID
+    name TEXT NOT NULL,
+    default_currency TEXT NOT NULL DEFAULT 'EUR',
+    invite_token TEXT UNIQUE NOT NULL,
+    created_by TEXT REFERENCES users(id),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Group membership
+CREATE TABLE IF NOT EXISTS group_members (
+    group_id TEXT REFERENCES groups(id),
+    user_id TEXT REFERENCES users(id),
+    joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (group_id, user_id)
+);
+
+-- Group invites (when inviting by username/email)
+CREATE TABLE IF NOT EXISTS group_invites (
+    id TEXT PRIMARY KEY,  -- UUID
+    group_id TEXT REFERENCES groups(id),
+    invited_user_id TEXT REFERENCES users(id),
+    invited_by TEXT REFERENCES users(id),
+    status TEXT NOT NULL DEFAULT 'pending',  -- 'pending', 'accepted', 'declined'
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    responded_at TIMESTAMP
+);
+
+-- Expenses
+CREATE TABLE IF NOT EXISTS expenses (
+    id TEXT PRIMARY KEY,  -- UUID
+    group_id TEXT REFERENCES groups(id),
+    paid_by TEXT REFERENCES users(id),
+    amount_cents INTEGER NOT NULL,  -- stored as cents
+    currency TEXT NOT NULL DEFAULT 'EUR',
+    description TEXT,
+    expense_date TIMESTAMP NOT NULL,  -- UTC
+    split_type TEXT NOT NULL, -- 'equal', 'percentage', 'shares', 'exact'
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT REFERENCES users(id),
+    updated_at TIMESTAMP,
+    updated_by TEXT REFERENCES users(id)
+);
+
+-- Expense participants and their share
+CREATE TABLE IF NOT EXISTS expense_splits (
+    expense_id TEXT REFERENCES expenses(id) ON DELETE CASCADE,
+    user_id TEXT REFERENCES users(id),
+    share_value INTEGER NOT NULL, -- meaning depends on split_type
+    owed_amount_cents INTEGER NOT NULL, -- calculated amount owed in cents
+    PRIMARY KEY (expense_id, user_id)
+);
+
+-- Settlements (one user pays another)
+CREATE TABLE IF NOT EXISTS settlements (
+    id TEXT PRIMARY KEY,  -- UUID
+    group_id TEXT REFERENCES groups(id),
+    paid_by TEXT REFERENCES users(id),
+    paid_to TEXT REFERENCES users(id),
+    amount_cents INTEGER NOT NULL,  -- stored as cents
+    currency TEXT NOT NULL DEFAULT 'EUR',
+    note TEXT,
+    settlement_date TIMESTAMP NOT NULL,  -- UTC
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT REFERENCES users(id)
+);
+
+-- Activity log
+CREATE TABLE IF NOT EXISTS activity_log (
+    id INTEGER PRIMARY KEY,
+    group_id TEXT REFERENCES groups(id),
+    user_id TEXT REFERENCES users(id), -- who performed the action
+    action_type TEXT NOT NULL,
+    target_type TEXT,
+    target_id TEXT,
+    details TEXT, -- JSON
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Exchange rate cache
+CREATE TABLE IF NOT EXISTS exchange_rates (
+    currency TEXT PRIMARY KEY,
+    rate_to_eur REAL NOT NULL,
+    fetched_at TIMESTAMP NOT NULL
+);

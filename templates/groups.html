@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}My Groups - Heist{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1>My Groups</h1>
+        <a href="{{ url_for('index') }}" class="btn btn-primary">Create group</a>
+    </div>
+
+    {% if pending_invites %}
+    <section class="invites-section">
+        <h2>Pending Invites</h2>
+        <div class="invites-list">
+            {% for invite in pending_invites %}
+            <div class="invite-card">
+                <div class="invite-info">
+                    <strong>{{ invite.group_name }}</strong>
+                    <span class="invite-from">from {{ invite.invited_by_name or invite.invited_by_email }}</span>
+                </div>
+                <div class="invite-actions">
+                    <form method="POST" action="#" style="display:inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-small btn-primary">Accept</button>
+                    </form>
+                    <form method="POST" action="#" style="display:inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-small btn-secondary">Decline</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="groups-section">
+        {% if groups %}
+        <div class="groups-list">
+            {% for group in groups %}
+            <a href="#" class="group-card">
+                <div class="group-info">
+                    <strong>{{ group.name }}</strong>
+                    <span class="group-meta">{{ group.member_count }} member{{ 's' if group.member_count != 1 else '' }}</span>
+                </div>
+                <div class="group-balance">
+                    <!-- Balance will go here -->
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty-state">No groups yet. Create one to get started!</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

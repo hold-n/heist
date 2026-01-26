@@ -1,0 +1,79 @@
+"""Heist - Expense Splitting App."""
+import os
+from flask import Flask, render_template, request, g, redirect, url_for, abort
+from flask_session import Session
+from flask_wtf.csrf import CSRFProtect
+
+import db
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-prod")
+
+# Server-side sessions (filesystem)
+app.config["SESSION_TYPE"] = "filesystem"
+app.config["SESSION_FILE_DIR"] = "/tmp/heist_sessions"
+app.config["SESSION_PERMANENT"] = True
+app.config["SESSION_USE_SIGNER"] = True
+Session(app)
+
+# CSRF protection
+csrf = CSRFProtect(app)
+
+
+@app.before_request
+def authenticate():
+    """Authenticate user from exe.dev headers or session."""
+    # Skip for static files
+    if request.path.startswith("/static/"):
+        return
+    
+    # Check exe.dev headers
+    email = request.headers.get("X-ExeDev-Email")
+    
+    if not email:
+        # No auth headers - reject request
+        abort(401)
+    
+    # Get or create user
+    user = db.get_or_create_user(email)
+    g.user = user
+
+
+@app.context_processor
+def inject_user():
+    """Make user available in all templates."""
+    return {"current_user": getattr(g, "user", None)}
+
+
+# Routes
+@app.route("/")
+def index():
+    """Groups list page."""
+    groups = db.get_user_groups(g.user["id"])
+    pending_invites = db.get_pending_invites(g.user["id"])
+    return render_template("groups.html", groups=groups, pending_invites=pending_invites)
+
+
+@app.errorhandler(401)
+def unauthorized(e):
+    return render_template("errors/401.html"), 401
+
+
+@app.errorhandler(403)
+def forbidden(e):
+    return render_template("errors/403.html"), 403
+
+
+@app.errorhandler(404)
+def not_found(e):
+    return render_template("errors/404.html"), 404
+
+
+@app.errorhandler(500)
+def server_error(e):
+    return render_template("errors/500.html"), 500
+
+
+if __name__ == "__main__":
+    db.init_db()
+    app.run(debug=True, port=8000)

@@ -1,0 +1,116 @@
+# Heist - Delivery Plan
+
+## Approach
+Small incremental deliveries. Each phase results in a working app.
+
+---
+
+## Phase 1: Foundation & Auth ✅
+Goal: App runs, authenticates users, shows empty groups list.
+
+- [x] Project structure (app.py, db.py, requirements.txt)
+- [x] Database schema (schema.sql)
+- [x] DB connection helper with foreign keys enabled
+- [x] Flask app with exe.dev auth middleware
+- [x] Flask-Session (filesystem)
+- [x] Auto-create user from headers
+- [x] Base template with nav header
+- [x] Minimal CSS (Inter font, purple accent)
+- [x] Groups list page (empty state)
+- [x] Gunicorn config
+- [x] systemd service
+- [x] Deploy & verify
+
+## Phase 2: User Profile
+Goal: Users can set username and display name.
+
+- [ ] Profile page (`/profile`)
+- [ ] Update username (unique, validated)
+- [ ] Update display name
+- [ ] Show email (read-only)
+
+## Phase 3: Groups CRUD
+Goal: Users can create groups and view them.
+
+- [ ] Create group form (`/groups/new`)
+- [ ] Create group POST handler
+- [ ] Group view page (`/groups/<id>`)
+- [ ] Groups list shows user's groups
+- [ ] Membership check middleware
+
+## Phase 4: Group Membership
+Goal: Users can join/leave groups, creator can manage members.
+
+- [ ] Group settings page (creator only)
+- [ ] Generate invite link
+- [ ] Join via invite link (`/invite/<token>`)
+- [ ] Leave group (if balance zero)
+- [ ] Invite by username/email
+- [ ] Accept/decline invites
+- [ ] Pending invites on groups list
+- [ ] Remove member (creator, if balance zero)
+- [ ] Cancel pending invite
+
+## Phase 5: Expenses (Equal Split)
+Goal: Users can add expenses with equal split.
+
+- [ ] Expense form page (`/groups/<id>/expenses/new`)
+- [ ] Create expense (equal split only)
+- [ ] Expense detail page
+- [ ] Expenses list in group view
+- [ ] Edit expense
+- [ ] Delete expense (two-press confirm)
+
+## Phase 6: Balances
+Goal: Show who owes whom per currency.
+
+- [ ] Balance calculation (per-currency)
+- [ ] Display balances in group view
+- [ ] Color coding (red/green)
+
+## Phase 7: Settlements
+Goal: Users can record settlements.
+
+- [ ] Settlement form
+- [ ] Create settlement
+- [ ] Settlements affect balances
+- [ ] Show in activity feed
+
+## Phase 8: Advanced Splits
+Goal: All split types working.
+
+- [ ] Percentage split
+- [ ] Shares split
+- [ ] Exact amounts split
+- [ ] Live preview (client-side JS)
+- [ ] Validation
+
+## Phase 9: Exchange Rates & Simplification
+Goal: Multi-currency support with settlement suggestions.
+
+- [ ] Fetch ECB rates
+- [ ] Cache in DB
+- [ ] API endpoint for rates
+- [ ] Simplification algorithm
+- [ ] "Settle up" suggestions
+
+## Phase 10: Activity Feed
+Goal: Full activity logging.
+
+- [ ] Log all actions
+- [ ] Activity feed partial
+- [ ] Display in group view
+
+## Phase 11: Polish
+Goal: Error handling, edge cases, QR codes.
+
+- [ ] Error pages (400, 403, 404, 500)
+- [ ] QR code for invite link
+- [ ] Input validation (all fields)
+- [ ] CSRF protection
+- [ ] Responsive testing
+
+---
+
+## Current Status
+**Phase 1 in progress**
