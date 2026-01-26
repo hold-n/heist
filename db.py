@@ -516,3 +516,56 @@ def delete_expense(expense_id):
     """Delete an expense (cascades to payers and splits)."""
     with get_db() as conn:
         conn.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+
+
+# Settlement queries
+def create_settlement(
+    group_id,
+    paid_by,
+    paid_to,
+    amount_cents,
+    currency,
+    note,
+    settlement_date,
+    created_by,
+):
+    """Create a settlement record."""
+    settlement_id = generate_uuid()
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO settlements (id, group_id, paid_by, paid_to, amount_cents, currency, note, settlement_date, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                settlement_id,
+                group_id,
+                paid_by,
+                paid_to,
+                amount_cents,
+                currency,
+                note,
+                settlement_date,
+                created_by,
+            ),
+        )
+    return settlement_id
+
+
+def get_group_settlements(group_id):
+    """Get all settlements for a group."""
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT s.*, 
+                   payer.display_name as payer_display_name, payer.username as payer_username, payer.email as payer_email,
+                   receiver.display_name as receiver_display_name, receiver.username as receiver_username, receiver.email as receiver_email
+            FROM settlements s
+            JOIN users payer ON s.paid_by = payer.id
+            JOIN users receiver ON s.paid_to = receiver.id
+            WHERE s.group_id = ?
+            ORDER BY s.settlement_date DESC, s.created_at DESC
+            """,
+            (group_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]

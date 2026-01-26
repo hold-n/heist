@@ -61,12 +61,12 @@ Goal: Users can add expenses with equal split.
 - [x] Edit expense
 - [x] Delete expense (two-press confirm)
 
-## Phase 6: Balances
+## Phase 6: Balances ✅
 Goal: Show who owes whom per currency.
 
-- [ ] Balance calculation (per-currency)
-- [ ] Display balances in group view
-- [ ] Color coding (red/green)
+- [x] Balance calculation (per-currency)
+- [x] Display balances in group view
+- [x] Color coding (red/green)
 
 ## Phase 7: Settlements
 Goal: Users can record settlements.
@@ -113,4 +113,4 @@ Goal: Error handling, edge cases, QR codes.
 ---
 
 ## Current Status
-**Phase 5 complete. Starting Phase 6 (Balances).**
+**Phase 6 complete. Starting Phase 7 (Settlements).**

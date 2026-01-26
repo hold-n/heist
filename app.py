@@ -133,6 +133,7 @@ def view_group(group_id):
 
     members = db.get_group_members(group_id)
     expenses = db.get_group_expenses(group_id)
+    settlements = db.get_group_settlements(group_id)
     is_creator = group["created_by"] == g.user["id"]
 
     # Calculate balances
@@ -145,6 +146,7 @@ def view_group(group_id):
         group=group,
         members=members,
         expenses=expenses,
+        settlements=settlements,
         is_creator=is_creator,
         balances=balances,
         user_balance=user_balance,
@@ -519,6 +521,70 @@ def delete_expense(expense_id):
     group_id = expense["group_id"]
     db.delete_expense(expense_id)
     return redirect(url_for("view_group", group_id=group_id))
+
+
+# Settlements
+@app.route("/groups/<group_id>/settlements/new", methods=["GET", "POST"])
+def new_settlement(group_id):
+    """Create a new settlement."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    if not db.is_group_member(group_id, g.user["id"]):
+        abort(403)
+
+    members = db.get_group_members(group_id)
+
+    if request.method == "POST":
+        paid_by = request.form.get("paid_by")
+        paid_to = request.form.get("paid_to")
+        amount_str = request.form.get("amount", "0")
+        currency = request.form.get("currency", group["default_currency"])
+        note = request.form.get("note", "").strip()
+        settlement_date = request.form.get("settlement_date")
+
+        # Validation
+        error = None
+        if not paid_by or not paid_to:
+            error = "Please select both payer and receiver"
+        elif paid_by == paid_to:
+            error = "Payer and receiver must be different"
+        elif not amount_str:
+            error = "Please enter an amount"
+        else:
+            try:
+                amount = float(amount_str)
+                if amount <= 0:
+                    error = "Amount must be positive"
+                amount_cents = int(round(amount * 100))
+            except ValueError:
+                error = "Invalid amount"
+
+        if error:
+            return render_template(
+                "settlement_form.html",
+                group=group,
+                members=members,
+                error=error,
+            )
+
+        db.create_settlement(
+            group_id=group_id,
+            paid_by=paid_by,
+            paid_to=paid_to,
+            amount_cents=amount_cents,
+            currency=currency,
+            note=note,
+            settlement_date=settlement_date,
+            created_by=g.user["id"],
+        )
+        return redirect(url_for("view_group", group_id=group_id))
+
+    return render_template(
+        "settlement_form.html",
+        group=group,
+        members=members,
+    )
 
 
 @app.errorhandler(401)

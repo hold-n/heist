@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Record Settlement - {{ group.name }} - Heist{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>Record Settlement</h1>
+</div>
+
+{% if error %}
+<div class="alert alert-error">{{ error }}</div>
+{% endif %}
+
+<form method="POST" class="card p-lg">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+        <label for="paid_by">Who paid</label>
+        <select name="paid_by" id="paid_by" required>
+            <option value="">Select person who paid...</option>
+            {% for member in members %}
+            <option value="{{ member.id }}">{{ member.display_name or member.username or member.email }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="field">
+        <label for="paid_to">Who received</label>
+        <select name="paid_to" id="paid_to" required>
+            <option value="">Select person who received...</option>
+            {% for member in members %}
+            <option value="{{ member.id }}">{{ member.display_name or member.username or member.email }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="row gap-md mb-md">
+        <div class="field flex-1 mb-0">
+            <label for="amount">Amount</label>
+            <input type="number" name="amount" id="amount" step="0.01" min="0.01" placeholder="0.00" required>
+        </div>
+        <div class="field mb-0" style="width: 100px;">
+            <label for="currency">Currency</label>
+            <select name="currency" id="currency">
+                <option value="EUR" {{ 'selected' if group.default_currency == 'EUR' else '' }}>EUR</option>
+                <option value="GBP" {{ 'selected' if group.default_currency == 'GBP' else '' }}>GBP</option>
+                <option value="USD" {{ 'selected' if group.default_currency == 'USD' else '' }}>USD</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="field">
+        <label for="settlement_date">Date</label>
+        <input type="datetime-local" name="settlement_date" id="settlement_date">
+    </div>
+
+    <div class="field">
+        <label for="note">Note (optional)</label>
+        <input type="text" name="note" id="note" placeholder="e.g., Bank transfer" maxlength="500">
+    </div>
+
+    <div class="row gap-sm mt-lg">
+        <button type="submit" class="btn btn-primary">Record settlement</button>
+        <a href="{{ url_for('view_group', group_id=group.id) }}" class="btn btn-muted">Cancel</a>
+    </div>
+</form>
+
+<script>
+// Default date to now in local timezone
+document.getElementById('settlement_date').value = new Date().toISOString().slice(0, 16);
+</script>
+{% endblock %}

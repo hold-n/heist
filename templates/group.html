@@ -99,6 +99,32 @@
 </div>
 
 <div class="section">
+    <div class="flex flex-between flex-center mb-md">
+        <h2 class="mb-0">Settlements</h2>
+        <a href="{{ url_for('new_settlement', group_id=group.id) }}" class="btn btn-muted">Record settlement</a>
+    </div>
+    {% if settlements %}
+    <div class="stack">
+        {% for settlement in settlements %}
+        <div class="card flex flex-between flex-center">
+            <div class="flex flex-col gap-xs">
+                <strong>{{ settlement.payer_display_name or settlement.payer_username or settlement.payer_email }}</strong>
+                <span class="text-sm muted">
+                    paid {{ settlement.receiver_display_name or settlement.receiver_username or settlement.receiver_email }}
+                    {% if settlement.note %}• {{ settlement.note }}{% endif %}
+                    • {{ settlement.settlement_date[:10] if settlement.settlement_date else '' }}
+                </span>
+            </div>
+            <span class="font-semibold balance-positive">{{ '%.2f' % (settlement.amount_cents / 100) }} {{ '€' if settlement.currency == 'EUR' else '£' if settlement.currency == 'GBP' else '$' }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty">No settlements yet</p>
+    {% endif %}
+</div>
+
+<div class="section">
     <h2>Activity</h2>
     <p class="empty">No activity yet</p>
 </div>
