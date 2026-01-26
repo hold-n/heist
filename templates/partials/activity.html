@@ -1,0 +1,12 @@
+{% if activity %}
+<div class="stack-sm">
+    {% for event in activity %}
+    <div class="p-sm text-sm">
+        <span class="muted">{{ event.created_at[:16] }}</span>
+        {{ event.formatted_message }}
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<p class="empty">No activity yet</p>
+{% endif %}

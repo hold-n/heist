@@ -30,8 +30,12 @@
     </div>
 </div>
 
-<div class="section">
-    <h2>Your Balances</h2>
+<div class="section" id="balances-section">
+    <div class="flex flex-between flex-center mb-md">
+        <h2 class="mb-0">Your Balances</h2>
+        <button class="btn-link text-sm" hx-get="{{ url_for('group_balances_partial', group_id=group.id) }}" hx-target="#balances-content" hx-swap="innerHTML">↻ Refresh</button>
+    </div>
+    <div id="balances-content">
     {% if user_balance %}
     <div class="stack-sm">
         {% for currency, amount in user_balance.items() %}
@@ -85,9 +89,10 @@
     </div>
     {% endfor %}
     {% endif %}
+    </div>
 </div>
 
-<div class="section">
+<div class="section" id="expenses-section">
     <div class="flex flex-between flex-center mb-md">
         <h2 class="mb-0">Expenses</h2>
         <a href="{{ url_for('new_expense', group_id=group.id) }}" class="btn btn-primary">Add expense</a>

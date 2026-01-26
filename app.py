@@ -182,6 +182,66 @@ def view_group(group_id):
     )
 
 
+@app.route("/groups/<group_id>/balances")
+def group_balances_partial(group_id):
+    """Partial: group balances section."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    if not db.is_group_member(group_id, g.user["id"]):
+        abort(403)
+
+    members = db.get_group_members(group_id)
+    balances = bal.calculate_balances(group_id)
+    user_balance = bal.get_user_balance_in_group(group_id, g.user["id"])
+    suggestions = bal.simplify_debts(group_id)
+    member_lookup = {m["id"]: m for m in members}
+
+    return render_template(
+        "partials/balances.html",
+        balances=balances,
+        user_balance=user_balance,
+        suggestions=suggestions,
+        member_lookup=member_lookup,
+        format_amount=bal.format_amount,
+    )
+
+
+@app.route("/groups/<group_id>/expenses-list")
+def group_expenses_partial(group_id):
+    """Partial: expenses list."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    if not db.is_group_member(group_id, g.user["id"]):
+        abort(403)
+
+    expenses = db.get_group_expenses(group_id)
+    return render_template(
+        "partials/expenses_list.html",
+        expenses=expenses,
+        format_amount=bal.format_amount,
+    )
+
+
+@app.route("/groups/<group_id>/activity")
+def group_activity_partial(group_id):
+    """Partial: activity feed."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    if not db.is_group_member(group_id, g.user["id"]):
+        abort(403)
+
+    members = db.get_group_members(group_id)
+    member_lookup = {m["id"]: m for m in members}
+    activity = events.get_group_events(group_id, limit=20)
+    for event in activity:
+        event["formatted_message"] = events.format_event_message(event, member_lookup)
+
+    return render_template("partials/activity.html", activity=activity)
+
+
 @app.route("/groups/<group_id>/settings", methods=["GET", "POST"])
 def group_settings(group_id):
     """Group settings page (creator only)."""

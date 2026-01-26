@@ -1,0 +1,57 @@
+{% if user_balance %}
+<div class="stack-sm">
+    {% for currency, amount in user_balance.items() %}
+    <div class="flex flex-between flex-center p-md card">
+        <span>{{ currency }}</span>
+        {% if amount > 0 %}
+        <span class="font-semibold balance-positive">You are owed {{ format_amount(amount, currency) }}</span>
+        {% elif amount < 0 %}
+        <span class="font-semibold balance-negative">You owe {{ format_amount(-amount, currency) }}</span>
+        {% else %}
+        <span class="muted">Settled</span>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<p class="p-md card text-center muted">All settled up!</p>
+{% endif %}
+
+{% if suggestions %}
+<h3 class="mt-lg mb-md">Settle Up</h3>
+<div class="stack-sm">
+    {% for s in suggestions %}
+    <div class="card flex flex-between flex-center">
+        <span>
+            <strong>{{ member_lookup[s.from_id].display_name or member_lookup[s.from_id].email }}</strong>
+            pays
+            <strong>{{ member_lookup[s.to_id].display_name or member_lookup[s.to_id].email }}</strong>
+        </span>
+        <span class="font-semibold">{{ format_amount(s.amount_cents, 'EUR') }}</span>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if balances %}
+<h3 class="mt-lg mb-md">Group Balances</h3>
+{% for currency, user_balances in balances.items() %}
+<div class="mb-md">
+    <div class="text-sm font-semibold muted mb-sm">{{ currency }}</div>
+    <div class="stack-sm">
+        {% for user_id, amount in user_balances.items() %}
+        <div class="flex flex-between text-sm">
+            <span>{{ member_lookup[user_id].display_name or member_lookup[user_id].email }}</span>
+            {% if amount > 0 %}
+            <span class="balance-positive">+{{ format_amount(amount, currency) }}</span>
+            {% elif amount < 0 %}
+            <span class="balance-negative">{{ format_amount(amount, currency) }}</span>
+            {% else %}
+            <span class="muted">€0.00</span>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endfor %}
+{% endif %}
