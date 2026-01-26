@@ -10,67 +10,108 @@
 <div class="alert alert-error">{{ error }}</div>
 {% endif %}
 
-<form method="POST">
+<form method="POST" id="expense-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     
-    <div class="field">
-        <label for="description">Description</label>
-        <input type="text" id="description" name="description" 
-               value="{{ expense.description if expense else '' }}"
-               placeholder="What was this expense for?"
-               maxlength="500" required autofocus>
-    </div>
-    
-    <div class="row gap-md">
-        <div class="field flex-1">
-            <label for="amount">Amount</label>
-            <input type="number" id="amount" name="amount" 
-                   value="{{ '%.2f' % (expense.total_amount_cents / 100) if expense else '' }}"
-                   placeholder="0.00"
-                   step="0.01" min="0.01" required>
+    <div class="card p-lg mb-lg">
+        <div class="field">
+            <label for="description">Description</label>
+            <input type="text" id="description" name="description" 
+                   value="{{ expense.description if expense else '' }}"
+                   placeholder="What was this expense for?"
+                   maxlength="500" required autofocus>
+        </div>
+        
+        <div class="row gap-md">
+            <div class="field flex-1">
+                <label for="amount">Amount</label>
+                <input type="number" id="amount" name="amount" 
+                       value="{{ '%.2f' % (expense.total_amount_cents / 100) if expense else '' }}"
+                       placeholder="0.00"
+                       step="0.01" min="0.01" required>
+            </div>
+            
+            <div class="field">
+                <label for="currency">Currency</label>
+                <select id="currency" name="currency" style="width: 100px;">
+                    <option value="EUR" {{ 'selected' if (expense.currency if expense else group.default_currency) == 'EUR' }}>€ EUR</option>
+                    <option value="GBP" {{ 'selected' if (expense.currency if expense else group.default_currency) == 'GBP' }}>£ GBP</option>
+                    <option value="USD" {{ 'selected' if (expense.currency if expense else group.default_currency) == 'USD' }}>$ USD</option>
+                </select>
+            </div>
         </div>
         
         <div class="field">
-            <label for="currency">Currency</label>
-            <select id="currency" name="currency" style="width: 100px;">
-                <option value="EUR" {{ 'selected' if (expense.currency if expense else group.default_currency) == 'EUR' }}>€ EUR</option>
-                <option value="GBP" {{ 'selected' if (expense.currency if expense else group.default_currency) == 'GBP' }}>£ GBP</option>
-                <option value="USD" {{ 'selected' if (expense.currency if expense else group.default_currency) == 'USD' }}>$ USD</option>
+            <label for="expense_date">Date</label>
+            <input type="datetime-local" id="expense_date" name="expense_date"
+                   value="{{ expense.expense_date[:16] if expense and expense.expense_date else '' }}">
+        </div>
+        
+        <div class="field mb-0">
+            <label for="paid_by">Paid by</label>
+            <select id="paid_by" name="paid_by">
+                {% set current_payer = expense.payers[0].user_id if expense and expense.payers else current_user.id %}
+                {% for member in members %}
+                <option value="{{ member.id }}" {{ 'selected' if member.id == current_payer }}>
+                    {{ member.display_name or member.username or member.email }}
+                </option>
+                {% endfor %}
             </select>
         </div>
     </div>
     
-    <div class="field">
-        <label for="expense_date">Date</label>
-        <input type="datetime-local" id="expense_date" name="expense_date"
-               value="{{ expense.expense_date[:16] if expense and expense.expense_date else '' }}">
-        <span class="field-hint">Leave empty for now</span>
-    </div>
-    
-    <div class="field">
-        <label for="paid_by">Paid by</label>
-        <select id="paid_by" name="paid_by">
-            {% set current_payer = expense.payers[0].user_id if expense and expense.payers else current_user.id %}
-            {% for member in members %}
-            <option value="{{ member.id }}" {{ 'selected' if member.id == current_payer }}>
-                {{ member.display_name or member.username or member.email }}
-            </option>
-            {% endfor %}
-        </select>
-    </div>
-    
-    <div class="field">
-        <label>Split equally between</label>
-        <div class="stack">
-            {% set participant_ids = expense.splits | map(attribute='user_id') | list if expense else members | map(attribute='id') | list %}
-            {% for member in members %}
-            <label class="flex flex-center gap-sm">
-                <input type="checkbox" name="participants" value="{{ member.id }}"
-                       {{ 'checked' if member.id in participant_ids }}>
-                {{ member.display_name or member.username or member.email }}
-            </label>
-            {% endfor %}
+    <div class="card p-lg mb-lg">
+        <label class="mb-md" style="display: block; font-weight: 600;">Split type</label>
+        
+        <div class="split-tabs mb-lg">
+            {% set current_split_type = expense.split_type if expense else 'equal' %}
+            <button type="button" class="split-tab {{ 'active' if current_split_type == 'equal' }}" data-type="equal">Equal</button>
+            <button type="button" class="split-tab {{ 'active' if current_split_type == 'percentage' }}" data-type="percentage">Percentage</button>
+            <button type="button" class="split-tab {{ 'active' if current_split_type == 'shares' }}" data-type="shares">Shares</button>
+            <button type="button" class="split-tab {{ 'active' if current_split_type == 'exact' }}" data-type="exact">Exact</button>
         </div>
+        <input type="hidden" name="split_type" id="split_type" value="{{ current_split_type }}">
+        
+        <div class="participants-section">
+            <table class="split-table">
+                <thead>
+                    <tr>
+                        <th style="width: 30px;"></th>
+                        <th>Participant</th>
+                        <th class="split-input-col" id="input-header">Share</th>
+                        <th style="width: 100px; text-align: right;">Owes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set participant_ids = expense.splits | map(attribute='user_id') | list if expense else members | map(attribute='id') | list %}
+                    {% set split_values = {} %}
+                    {% if expense %}
+                        {% for s in expense.splits %}
+                            {% set _ = split_values.update({s.user_id: s.share_value}) %}
+                        {% endfor %}
+                    {% endif %}
+                    {% for member in members %}
+                    <tr class="participant-row" data-user-id="{{ member.id }}">
+                        <td>
+                            <input type="checkbox" name="participants" value="{{ member.id }}"
+                                   class="participant-checkbox"
+                                   {{ 'checked' if member.id in participant_ids }}>
+                        </td>
+                        <td>{{ member.display_name or member.username or member.email }}</td>
+                        <td class="split-input-col">
+                            <input type="number" class="split-value" 
+                                   name="split_{{ member.id }}"
+                                   value="{{ split_values.get(member.id, 1) }}"
+                                   min="0" step="any" style="width: 80px;">
+                        </td>
+                        <td class="owed-amount" style="text-align: right;">-</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <div id="split-summary" class="mt-md muted text-sm"></div>
     </div>
     
     <div class="row">
@@ -86,7 +127,244 @@
 <form id="delete-form" method="POST" action="{{ url_for('delete_expense', expense_id=expense.id) }}" style="display:none;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 </form>
+{% endif %}
+
+<style>
+.split-tabs {
+    display: flex;
+    gap: var(--s-xs);
+    border-bottom: 1px solid var(--c-border);
+    padding-bottom: var(--s-sm);
+}
+.split-tab {
+    padding: var(--s-sm) var(--s-md);
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: var(--text-base);
+    color: var(--c-muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -9px;
+}
+.split-tab:hover {
+    color: var(--c-text);
+}
+.split-tab.active {
+    color: var(--c-accent);
+    border-bottom-color: var(--c-accent);
+    font-weight: 500;
+}
+.split-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.split-table th, .split-table td {
+    padding: var(--s-sm);
+    text-align: left;
+}
+.split-table th {
+    font-weight: 500;
+    color: var(--c-muted);
+    font-size: var(--text-sm);
+    border-bottom: 1px solid var(--c-border);
+}
+.split-table tr:not(:last-child) td {
+    border-bottom: 1px solid var(--c-border);
+}
+.split-input-col {
+    width: 100px;
+}
+.split-input-col.hidden {
+    display: none;
+}
+.owed-amount {
+    font-family: monospace;
+}
+</style>
+
 <script>
+const currencySymbols = {'EUR': '€', 'GBP': '£', 'USD': '$'};
+
+function getAmount() {
+    const val = document.getElementById('amount').value;
+    return parseFloat(val) || 0;
+}
+
+function getCurrency() {
+    return document.getElementById('currency').value;
+}
+
+function getSplitType() {
+    return document.getElementById('split_type').value;
+}
+
+function getParticipants() {
+    const rows = document.querySelectorAll('.participant-row');
+    const participants = [];
+    rows.forEach(row => {
+        const checkbox = row.querySelector('.participant-checkbox');
+        const valueInput = row.querySelector('.split-value');
+        if (checkbox.checked) {
+            participants.push({
+                userId: row.dataset.userId,
+                value: parseFloat(valueInput.value) || 0,
+                row: row
+            });
+        }
+    });
+    return participants;
+}
+
+function calculateSplits() {
+    const amount = getAmount();
+    const amountCents = Math.round(amount * 100);
+    const currency = getCurrency();
+    const splitType = getSplitType();
+    const participants = getParticipants();
+    const symbol = currencySymbols[currency];
+    
+    // Reset all owed amounts
+    document.querySelectorAll('.owed-amount').forEach(el => {
+        el.textContent = '-';
+        el.classList.remove('text-negative');
+    });
+    
+    if (participants.length === 0 || amountCents === 0) {
+        document.getElementById('split-summary').textContent = '';
+        return;
+    }
+    
+    let splits = [];
+    let summaryText = '';
+    
+    switch (splitType) {
+        case 'equal': {
+            const baseShare = Math.floor(amountCents / participants.length);
+            const remainder = amountCents % participants.length;
+            participants.forEach((p, i) => {
+                const owed = baseShare + (i < remainder ? 1 : 0);
+                splits.push({userId: p.userId, owed: owed, row: p.row});
+            });
+            summaryText = `Split equally: ${symbol}${(amountCents / participants.length / 100).toFixed(2)} each`;
+            break;
+        }
+        case 'percentage': {
+            const totalPct = participants.reduce((sum, p) => sum + p.value, 0);
+            if (Math.abs(totalPct - 100) > 0.01) {
+                summaryText = `⚠️ Percentages sum to ${totalPct.toFixed(1)}% (must be 100%)`;
+            } else {
+                let distributed = 0;
+                participants.forEach((p, i) => {
+                    let owed;
+                    if (i === participants.length - 1) {
+                        owed = amountCents - distributed;
+                    } else {
+                        owed = Math.round(amountCents * p.value / 100);
+                        distributed += owed;
+                    }
+                    splits.push({userId: p.userId, owed: owed, row: p.row});
+                });
+                summaryText = `✓ Percentages sum to 100%`;
+            }
+            break;
+        }
+        case 'shares': {
+            const totalShares = participants.reduce((sum, p) => sum + p.value, 0);
+            if (totalShares === 0) {
+                summaryText = '⚠️ Total shares must be greater than 0';
+            } else {
+                let distributed = 0;
+                participants.forEach((p, i) => {
+                    let owed;
+                    if (i === participants.length - 1) {
+                        owed = amountCents - distributed;
+                    } else {
+                        owed = Math.round(amountCents * p.value / totalShares);
+                        distributed += owed;
+                    }
+                    splits.push({userId: p.userId, owed: owed, row: p.row});
+                });
+                summaryText = `Total: ${totalShares} shares`;
+            }
+            break;
+        }
+        case 'exact': {
+            const totalExact = Math.round(participants.reduce((sum, p) => sum + p.value, 0) * 100);
+            participants.forEach(p => {
+                splits.push({userId: p.userId, owed: Math.round(p.value * 100), row: p.row});
+            });
+            if (totalExact !== amountCents) {
+                const diff = (amountCents - totalExact) / 100;
+                summaryText = `⚠️ Amounts sum to ${symbol}${(totalExact/100).toFixed(2)} (${diff > 0 ? '+' : ''}${symbol}${diff.toFixed(2)} to match total)`;
+            } else {
+                summaryText = `✓ Amounts sum to ${symbol}${amount.toFixed(2)}`;
+            }
+            break;
+        }
+    }
+    
+    // Update display
+    splits.forEach(s => {
+        const owedEl = s.row.querySelector('.owed-amount');
+        owedEl.textContent = symbol + (s.owed / 100).toFixed(2);
+        if (s.owed > 0) owedEl.classList.add('text-negative');
+    });
+    
+    document.getElementById('split-summary').textContent = summaryText;
+}
+
+function updateInputVisibility() {
+    const splitType = getSplitType();
+    const inputCols = document.querySelectorAll('.split-input-col');
+    const header = document.getElementById('input-header');
+    
+    if (splitType === 'equal') {
+        inputCols.forEach(el => el.classList.add('hidden'));
+    } else {
+        inputCols.forEach(el => el.classList.remove('hidden'));
+        
+        // Update header and input attributes
+        const inputs = document.querySelectorAll('.split-value');
+        switch (splitType) {
+            case 'percentage':
+                header.textContent = '%';
+                inputs.forEach(inp => { inp.step = '0.1'; inp.placeholder = '0'; });
+                break;
+            case 'shares':
+                header.textContent = 'Shares';
+                inputs.forEach(inp => { inp.step = '1'; inp.placeholder = '1'; });
+                break;
+            case 'exact':
+                header.textContent = 'Amount';
+                inputs.forEach(inp => { inp.step = '0.01'; inp.placeholder = '0.00'; });
+                break;
+        }
+    }
+    calculateSplits();
+}
+
+// Tab switching
+document.querySelectorAll('.split-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.split-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('split_type').value = tab.dataset.type;
+        updateInputVisibility();
+    });
+});
+
+// Recalculate on changes
+document.getElementById('amount').addEventListener('input', calculateSplits);
+document.getElementById('currency').addEventListener('change', calculateSplits);
+document.querySelectorAll('.participant-checkbox').forEach(cb => {
+    cb.addEventListener('change', calculateSplits);
+});
+document.querySelectorAll('.split-value').forEach(inp => {
+    inp.addEventListener('input', calculateSplits);
+});
+
+// Delete confirmation
 let deleteConfirmed = false;
 function confirmDelete() {
     const btn = document.getElementById('delete-btn');
@@ -99,6 +377,14 @@ function confirmDelete() {
         document.getElementById('delete-form').submit();
     }
 }
+
+// Initialize
+document.addEventListener('DOMContentLoaded', () => {
+    // Set default date
+    if (!document.getElementById('expense_date').value) {
+        document.getElementById('expense_date').value = new Date().toISOString().slice(0, 16);
+    }
+    updateInputVisibility();
+});
 </script>
-{% endif %}
 {% endblock %}

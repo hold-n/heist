@@ -335,6 +335,118 @@ def cancel_invite(invite_id):
 
 
 # Expenses
+def calculate_splits(split_type, amount_cents, participant_ids, form, members):
+    """Calculate split amounts based on split type. Returns (splits, error)."""
+    splits = []
+    error = None
+    num_participants = len(participant_ids)
+
+    if split_type == "equal":
+        base_share = amount_cents // num_participants
+        remainder = amount_cents % num_participants
+        for i, uid in enumerate(participant_ids):
+            owed = base_share + (1 if i < remainder else 0)
+            splits.append({"user_id": uid, "share_value": 1, "owed_amount_cents": owed})
+
+    elif split_type == "percentage":
+        total_pct = 0
+        pct_values = []
+        for uid in participant_ids:
+            pct_str = form.get(f"split_{uid}", "0")
+            try:
+                pct = float(pct_str)
+                pct_values.append((uid, pct))
+                total_pct += pct
+            except ValueError:
+                error = "Invalid percentage value"
+                return [], error
+
+        if abs(total_pct - 100) > 0.01:
+            error = f"Percentages must sum to 100% (got {total_pct:.1f}%)"
+            return [], error
+
+        distributed = 0
+        for i, (uid, pct) in enumerate(pct_values):
+            if i == len(pct_values) - 1:
+                owed = amount_cents - distributed
+            else:
+                owed = round(amount_cents * pct / 100)
+                distributed += owed
+            # Store percentage * 100 for precision
+            splits.append(
+                {
+                    "user_id": uid,
+                    "share_value": int(pct * 100),
+                    "owed_amount_cents": owed,
+                }
+            )
+
+    elif split_type == "shares":
+        total_shares = 0
+        share_values = []
+        for uid in participant_ids:
+            share_str = form.get(f"split_{uid}", "0")
+            try:
+                share = float(share_str)
+                if share < 0:
+                    error = "Shares must be non-negative"
+                    return [], error
+                share_values.append((uid, share))
+                total_shares += share
+            except ValueError:
+                error = "Invalid share value"
+                return [], error
+
+        if total_shares == 0:
+            error = "Total shares must be greater than 0"
+            return [], error
+
+        distributed = 0
+        for i, (uid, share) in enumerate(share_values):
+            if i == len(share_values) - 1:
+                owed = amount_cents - distributed
+            else:
+                owed = round(amount_cents * share / total_shares)
+                distributed += owed
+            splits.append(
+                {
+                    "user_id": uid,
+                    "share_value": int(share * 100),
+                    "owed_amount_cents": owed,
+                }
+            )
+
+    elif split_type == "exact":
+        total_exact = 0
+        exact_values = []
+        for uid in participant_ids:
+            exact_str = form.get(f"split_{uid}", "0")
+            try:
+                exact = float(exact_str)
+                exact_cents = round(exact * 100)
+                exact_values.append((uid, exact_cents))
+                total_exact += exact_cents
+            except ValueError:
+                error = "Invalid amount"
+                return [], error
+
+        if total_exact != amount_cents:
+            diff = (amount_cents - total_exact) / 100
+            error = f"Exact amounts must sum to total (difference: {diff:+.2f})"
+            return [], error
+
+        for uid, exact_cents in exact_values:
+            splits.append(
+                {
+                    "user_id": uid,
+                    "share_value": exact_cents,
+                    "owed_amount_cents": exact_cents,
+                }
+            )
+
+    return splits, error
+
+
 @app.route("/groups/<group_id>/expenses/new", methods=["GET", "POST"])
 def new_expense(group_id):
     """Create new expense form."""
@@ -354,6 +466,7 @@ def new_expense(group_id):
         expense_date = request.form.get("expense_date", "")
         paid_by = request.form.get("paid_by", g.user["id"])
         participant_ids = request.form.getlist("participants")
+        split_type = request.form.get("split_type", "equal")
 
         # Validation
         if not description:
@@ -366,6 +479,8 @@ def new_expense(group_id):
             error = "Invalid currency"
         elif not participant_ids:
             error = "Select at least one participant"
+        elif split_type not in ("equal", "percentage", "shares", "exact"):
+            error = "Invalid split type"
         else:
             try:
                 amount = float(amount_str)
@@ -379,23 +494,11 @@ def new_expense(group_id):
                 error = "Invalid amount"
 
         if not error:
-            # Calculate equal split
-            num_participants = len(participant_ids)
-            base_share = amount_cents // num_participants
-            remainder = amount_cents % num_participants
+            splits, error = calculate_splits(
+                split_type, amount_cents, participant_ids, request.form, members
+            )
 
-            splits = []
-            for i, uid in enumerate(participant_ids):
-                # Distribute remainder cents to first participants
-                owed = base_share + (1 if i < remainder else 0)
-                splits.append(
-                    {
-                        "user_id": uid,
-                        "share_value": 1,  # equal share = 1
-                        "owed_amount_cents": owed,
-                    }
-                )
-
+        if not error:
             payers = [{"user_id": paid_by, "amount_cents": amount_cents}]
 
             db.create_expense(
@@ -404,7 +507,7 @@ def new_expense(group_id):
                 currency=currency,
                 description=description,
                 expense_date=expense_date or None,
-                split_type="equal",
+                split_type=split_type,
                 payers=payers,
                 splits=splits,
                 created_by=g.user["id"],
@@ -412,7 +515,12 @@ def new_expense(group_id):
             return redirect(url_for("view_group", group_id=group_id))
 
     return render_template(
-        "expense_form.html", group=group, members=members, expense=None, error=error
+        "expense_form.html",
+        group=group,
+        members=members,
+        expense=None,
+        error=error,
+        current_user=g.user,
     )
 
 
@@ -451,6 +559,7 @@ def edit_expense(expense_id):
         expense_date = request.form.get("expense_date", "")
         paid_by = request.form.get("paid_by", g.user["id"])
         participant_ids = request.form.getlist("participants")
+        split_type = request.form.get("split_type", "equal")
 
         # Validation
         if not description:
@@ -463,6 +572,8 @@ def edit_expense(expense_id):
             error = "Invalid currency"
         elif not participant_ids:
             error = "Select at least one participant"
+        elif split_type not in ("equal", "percentage", "shares", "exact"):
+            error = "Invalid split type"
         else:
             try:
                 amount = float(amount_str)
@@ -476,18 +587,11 @@ def edit_expense(expense_id):
                 error = "Invalid amount"
 
         if not error:
-            # Calculate equal split
-            num_participants = len(participant_ids)
-            base_share = amount_cents // num_participants
-            remainder = amount_cents % num_participants
+            splits, error = calculate_splits(
+                split_type, amount_cents, participant_ids, request.form, members
+            )
 
-            splits = []
-            for i, uid in enumerate(participant_ids):
-                owed = base_share + (1 if i < remainder else 0)
-                splits.append(
-                    {"user_id": uid, "share_value": 1, "owed_amount_cents": owed}
-                )
-
+        if not error:
             payers = [{"user_id": paid_by, "amount_cents": amount_cents}]
 
             db.update_expense(
@@ -496,7 +600,7 @@ def edit_expense(expense_id):
                 currency=currency,
                 description=description,
                 expense_date=expense_date or None,
-                split_type="equal",
+                split_type=split_type,
                 payers=payers,
                 splits=splits,
                 updated_by=g.user["id"],
@@ -504,7 +608,12 @@ def edit_expense(expense_id):
             return redirect(url_for("view_expense", expense_id=expense_id))
 
     return render_template(
-        "expense_form.html", group=group, members=members, expense=expense, error=error
+        "expense_form.html",
+        group=group,
+        members=members,
+        expense=expense,
+        error=error,
+        current_user=g.user,
     )
 
 

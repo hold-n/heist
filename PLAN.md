@@ -68,13 +68,13 @@ Goal: Show who owes whom per currency.
 - [x] Display balances in group view
 - [x] Color coding (red/green)
 
-## Phase 7: Settlements
+## Phase 7: Settlements ✅
 Goal: Users can record settlements.
 
-- [ ] Settlement form
-- [ ] Create settlement
-- [ ] Settlements affect balances
-- [ ] Show in activity feed
+- [x] Settlement form
+- [x] Create settlement
+- [x] Settlements affect balances
+- [ ] Show in activity feed (Phase 10)
 
 ## Phase 8: Advanced Splits
 Goal: All split types working.
@@ -113,4 +113,4 @@ Goal: Error handling, edge cases, QR codes.
 ---
 
 ## Current Status
-**Phase 6 complete. Starting Phase 7 (Settlements).**
+**Phase 7 complete. Starting Phase 8 (Advanced Splits).**
