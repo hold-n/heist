@@ -1,6 +1,21 @@
 -- Heist Database Schema
 -- Run with: sqlite3 heist.db < schema.sql
 
+-- EVENT LOG (source of truth)
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    aggregate_type TEXT NOT NULL,  -- 'user' or 'group'
+    aggregate_id TEXT NOT NULL,    -- user_id or group_id
+    payload TEXT NOT NULL,         -- JSON with full event data
+    actor_id TEXT,                 -- user who triggered the event (null for system events)
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_events_aggregate ON events(aggregate_type, aggregate_id);
+CREATE INDEX IF NOT EXISTS idx_events_type ON events(event_type);
+
+-- MATERIALIZED TABLES (derived from events, for fast reads)
+
 -- Users (auto-created from exe.dev headers)
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,  -- UUID
@@ -17,7 +32,6 @@ CREATE TABLE IF NOT EXISTS groups (
     name TEXT NOT NULL,
     default_currency TEXT NOT NULL DEFAULT 'EUR',
     invite_token TEXT UNIQUE NOT NULL,
-    created_by TEXT REFERENCES users(id),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -25,6 +39,7 @@ CREATE TABLE IF NOT EXISTS groups (
 CREATE TABLE IF NOT EXISTS group_members (
     group_id TEXT REFERENCES groups(id),
     user_id TEXT REFERENCES users(id),
+    is_manager BOOLEAN NOT NULL DEFAULT FALSE,
     joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (group_id, user_id)
 );
@@ -86,17 +101,8 @@ CREATE TABLE IF NOT EXISTS settlements (
     created_by TEXT REFERENCES users(id)
 );
 
--- Activity log
-CREATE TABLE IF NOT EXISTS activity_log (
-    id INTEGER PRIMARY KEY,
-    group_id TEXT REFERENCES groups(id),
-    user_id TEXT REFERENCES users(id), -- who performed the action
-    action_type TEXT NOT NULL,
-    target_type TEXT,
-    target_id TEXT,
-    details TEXT, -- JSON
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- Activity feed: query events table filtered by aggregate_id (group_id)
+-- No separate activity_log table needed
 
 -- Exchange rate cache
 CREATE TABLE IF NOT EXISTS exchange_rates (

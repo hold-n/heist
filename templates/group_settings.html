@@ -81,17 +81,33 @@
     <div class="stack">
         {% for member in members %}
         <div class="card flex flex-between flex-center">
-            <span>{{ member.display_name or member.username or member.email }}</span>
-            {% if member.id == group.created_by %}
-            <span class="badge">Creator</span>
-            {% else %}
-            <form method="POST" action="{{ url_for('remove_member', group_id=group.id, user_id=member.id) }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-sm btn-muted">Remove</button>
-            </form>
+            <span>
+                {{ member.display_name or member.username or member.email }}
+                {% if member.is_manager %}<span class="badge">Manager</span>{% endif %}
+            </span>
+            {% if not member.is_manager %}
+            <div class="row">
+                <form method="POST" action="{{ url_for('promote_member', group_id=group.id, user_id=member.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-muted">Promote</button>
+                </form>
+                <form method="POST" action="{{ url_for('remove_member', group_id=group.id, user_id=member.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-muted">Remove</button>
+                </form>
+            </div>
             {% endif %}
         </div>
         {% endfor %}
     </div>
+</div>
+
+<div class="section">
+    <h2>Manager Actions</h2>
+    <form method="POST" action="{{ url_for('step_down', group_id=group.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-muted">Step down as manager</button>
+    </form>
+    <p class="field-hint mt-sm">You can only step down if there is at least one other manager.</p>
 </div>
 {% endblock %}

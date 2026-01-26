@@ -143,9 +143,9 @@ def create_group(name, default_currency, created_by):
             "INSERT INTO groups (id, name, default_currency, invite_token, created_by) VALUES (?, ?, ?, ?, ?)",
             (group_id, name, default_currency, invite_token, created_by),
         )
-        # Add creator as member
+        # Add creator as manager
         conn.execute(
-            "INSERT INTO group_members (group_id, user_id) VALUES (?, ?)",
+            "INSERT INTO group_members (group_id, user_id, is_manager) VALUES (?, ?, TRUE)",
             (group_id, created_by),
         )
     return get_group_by_id(group_id)
@@ -163,11 +163,11 @@ def get_group_members(group_id):
     with get_db() as conn:
         rows = conn.execute(
             """
-            SELECT u.*, gm.joined_at
+            SELECT u.*, gm.joined_at, gm.is_manager
             FROM users u
             JOIN group_members gm ON u.id = gm.user_id
             WHERE gm.group_id = ?
-            ORDER BY gm.joined_at
+            ORDER BY gm.is_manager DESC, gm.joined_at
         """,
             (group_id,),
         ).fetchall()
@@ -184,6 +184,51 @@ def is_group_member(group_id, user_id):
         return row is not None
 
 
+def is_group_manager(group_id, user_id):
+    """Check if user is a manager of the group."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT is_manager FROM group_members WHERE group_id = ? AND user_id = ?",
+            (group_id, user_id),
+        ).fetchone()
+        return row is not None and row["is_manager"]
+
+
+def promote_to_manager(group_id, user_id):
+    """Promote a member to manager."""
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE group_members SET is_manager = TRUE WHERE group_id = ? AND user_id = ?",
+            (group_id, user_id),
+        )
+
+
+def step_down_as_manager(group_id, user_id):
+    """Step down as manager (only if not the last manager)."""
+    with get_db() as conn:
+        # Check if there are other managers
+        count = conn.execute(
+            "SELECT COUNT(*) FROM group_members WHERE group_id = ? AND is_manager = TRUE AND user_id != ?",
+            (group_id, user_id),
+        ).fetchone()[0]
+        if count == 0:
+            return False  # Can't step down if last manager
+        conn.execute(
+            "UPDATE group_members SET is_manager = FALSE WHERE group_id = ? AND user_id = ?",
+            (group_id, user_id),
+        )
+        return True
+
+
+def count_managers(group_id):
+    """Count the number of managers in a group."""
+    with get_db() as conn:
+        return conn.execute(
+            "SELECT COUNT(*) FROM group_members WHERE group_id = ? AND is_manager = TRUE",
+            (group_id,),
+        ).fetchone()[0]
+
+
 def get_group_by_invite_token(token):
     """Get group by invite token."""
     with get_db() as conn:
@@ -193,12 +238,12 @@ def get_group_by_invite_token(token):
         return dict(row) if row else None
 
 
-def add_group_member(group_id, user_id):
+def add_group_member(group_id, user_id, is_manager=False):
     """Add a user to a group."""
     with get_db() as conn:
         conn.execute(
-            "INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)",
-            (group_id, user_id),
+            "INSERT OR IGNORE INTO group_members (group_id, user_id, is_manager) VALUES (?, ?, ?)",
+            (group_id, user_id, is_manager),
         )
 
 

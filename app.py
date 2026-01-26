@@ -8,6 +8,7 @@ from flask_wtf.csrf import CSRFProtect
 import db
 import balance as bal
 import exchange
+import events
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-prod")
@@ -118,6 +119,16 @@ def create_group():
         return render_template("group_new.html", error="Invalid currency")
 
     group = db.create_group(name, default_currency, g.user["id"])
+
+    # Log event
+    events.append_event(
+        event_type="group_created",
+        aggregate_type="group",
+        aggregate_id=group["id"],
+        payload={"name": name, "default_currency": default_currency},
+        actor_id=g.user["id"],
+    )
+
     return redirect(url_for("view_group", group_id=group["id"]))
 
 
@@ -135,7 +146,7 @@ def view_group(group_id):
     members = db.get_group_members(group_id)
     expenses = db.get_group_expenses(group_id)
     settlements = db.get_group_settlements(group_id)
-    is_creator = group["created_by"] == g.user["id"]
+    is_manager = db.is_group_manager(group_id, g.user["id"])
 
     # Calculate balances
     balances = bal.calculate_balances(group_id)
@@ -145,18 +156,23 @@ def view_group(group_id):
     # Get simplified settlement suggestions
     suggestions = bal.simplify_debts(group_id)
 
+    # Get activity feed
+    activity = events.get_group_events(group_id, limit=20)
+
     return render_template(
         "group.html",
         group=group,
         members=members,
         expenses=expenses,
         settlements=settlements,
-        is_creator=is_creator,
+        is_manager=is_manager,
         balances=balances,
         user_balance=user_balance,
         member_lookup=member_lookup,
         suggestions=suggestions,
         format_amount=bal.format_amount,
+        activity=activity,
+        format_event=events.format_event_message,
     )
 
 
@@ -168,10 +184,10 @@ def group_settings(group_id):
     if not group:
         abort(404)
 
-    # Check membership and creator status
+    # Check membership and manager status
     if not db.is_group_member(group_id, g.user["id"]):
         abort(403)
-    if group["created_by"] != g.user["id"]:
+    if not db.is_group_manager(group_id, g.user["id"]):
         abort(403)
 
     error = None
@@ -219,6 +235,19 @@ def group_settings(group_id):
                     db.create_invite(group_id, user["id"], g.user["id"])
                     success = f"Invite sent to {user['display_name'] or user['email']}"
 
+                    # Log event
+                    events.append_event(
+                        event_type="member_invited",
+                        aggregate_type="group",
+                        aggregate_id=group_id,
+                        payload={
+                            "user_id": user["id"],
+                            "user_email": user["email"],
+                            "user_name": user["display_name"] or user["username"],
+                        },
+                        actor_id=g.user["id"],
+                    )
+
     members = db.get_group_members(group_id)
     pending_invites = db.get_group_pending_invites(group_id)
     invite_url = url_for("join_group", token=group["invite_token"], _external=True)
@@ -255,6 +284,16 @@ def join_group_action(token):
         abort(404)
 
     db.add_group_member(group["id"], g.user["id"])
+
+    # Log event
+    events.append_event(
+        event_type="member_joined",
+        aggregate_type="group",
+        aggregate_id=group["id"],
+        payload={"user_id": g.user["id"], "user_email": g.user["email"]},
+        actor_id=g.user["id"],
+    )
+
     return redirect(url_for("view_group", group_id=group["id"]))
 
 
@@ -268,32 +307,115 @@ def leave_group(group_id):
     if not db.is_group_member(group_id, g.user["id"]):
         abort(403)
 
-    # Creator cannot leave
-    if group["created_by"] == g.user["id"]:
+    # Managers cannot leave, they must step down first
+    if db.is_group_manager(group_id, g.user["id"]):
         return redirect(url_for("view_group", group_id=group_id))
 
     # TODO: Check balance is zero before allowing leave
     db.remove_group_member(group_id, g.user["id"])
+
+    # Log event
+    events.append_event(
+        event_type="member_left",
+        aggregate_type="group",
+        aggregate_id=group_id,
+        payload={"user_id": g.user["id"], "user_email": g.user["email"]},
+        actor_id=g.user["id"],
+    )
+
     return redirect(url_for("index"))
 
 
 @app.route("/groups/<group_id>/members/<user_id>/remove", methods=["POST"])
 def remove_member(group_id, user_id):
-    """Remove a member from group (creator only)."""
+    """Remove a member from group (managers only)."""
     group = db.get_group_by_id(group_id)
     if not group:
         abort(404)
 
-    if group["created_by"] != g.user["id"]:
+    if not db.is_group_manager(group_id, g.user["id"]):
         abort(403)
 
-    # Cannot remove creator
-    if user_id == group["created_by"]:
+    # Cannot remove managers
+    if db.is_group_manager(group_id, user_id):
         return redirect(url_for("group_settings", group_id=group_id))
+
+    # Get user info for event
+    removed_user = db.get_user_by_id(user_id)
 
     # TODO: Check balance is zero before allowing removal
     db.remove_group_member(group_id, user_id)
+
+    # Log event
+    events.append_event(
+        event_type="member_removed",
+        aggregate_type="group",
+        aggregate_id=group_id,
+        payload={
+            "user_id": user_id,
+            "user_email": removed_user["email"] if removed_user else None,
+        },
+        actor_id=g.user["id"],
+    )
     return redirect(url_for("group_settings", group_id=group_id))
+
+
+@app.route("/groups/<group_id>/members/<user_id>/promote", methods=["POST"])
+def promote_member(group_id, user_id):
+    """Promote a member to manager."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+
+    if not db.is_group_manager(group_id, g.user["id"]):
+        abort(403)
+
+    # Cannot promote if already manager
+    if db.is_group_manager(group_id, user_id):
+        return redirect(url_for("group_settings", group_id=group_id))
+
+    promoted_user = db.get_user_by_id(user_id)
+    db.promote_to_manager(group_id, user_id)
+
+    # Log event
+    events.append_event(
+        event_type="member_promoted",
+        aggregate_type="group",
+        aggregate_id=group_id,
+        payload={
+            "user_id": user_id,
+            "user_email": promoted_user["email"] if promoted_user else None,
+        },
+        actor_id=g.user["id"],
+    )
+
+    return redirect(url_for("group_settings", group_id=group_id))
+
+
+@app.route("/groups/<group_id>/step-down", methods=["POST"])
+def step_down(group_id):
+    """Step down as manager."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+
+    if not db.is_group_manager(group_id, g.user["id"]):
+        abort(403)
+
+    if not db.step_down_as_manager(group_id, g.user["id"]):
+        # Can't step down if last manager
+        return redirect(url_for("group_settings", group_id=group_id))
+
+    # Log event
+    events.append_event(
+        event_type="manager_stepped_down",
+        aggregate_type="group",
+        aggregate_id=group_id,
+        payload={"user_id": g.user["id"]},
+        actor_id=g.user["id"],
+    )
+
+    return redirect(url_for("view_group", group_id=group_id))
 
 
 @app.route("/invites/<invite_id>/accept", methods=["POST"])
@@ -307,6 +429,16 @@ def accept_invite(invite_id):
         abort(403)
 
     db.accept_invite(invite_id)
+
+    # Log event
+    events.append_event(
+        event_type="invite_accepted",
+        aggregate_type="group",
+        aggregate_id=invite["group_id"],
+        payload={"user_id": g.user["id"], "user_email": g.user["email"]},
+        actor_id=g.user["id"],
+    )
+
     return redirect(url_for("view_group", group_id=invite["group_id"]))
 
 
@@ -321,21 +453,47 @@ def decline_invite(invite_id):
         abort(403)
 
     db.decline_invite(invite_id)
+
+    # Log event
+    events.append_event(
+        event_type="invite_declined",
+        aggregate_type="group",
+        aggregate_id=invite["group_id"],
+        payload={"user_id": g.user["id"], "user_email": g.user["email"]},
+        actor_id=g.user["id"],
+    )
+
     return redirect(url_for("index"))
 
 
 @app.route("/invites/<invite_id>/cancel", methods=["POST"])
 def cancel_invite(invite_id):
-    """Cancel a pending invite (creator only)."""
+    """Cancel a pending invite (managers only)."""
     invite = db.get_invite_by_id(invite_id)
     if not invite:
         abort(404)
 
     group = db.get_group_by_id(invite["group_id"])
-    if group["created_by"] != g.user["id"]:
+    if not db.is_group_manager(group["id"], g.user["id"]):
         abort(403)
 
+    # Get invited user info for event
+    invited_user = db.get_user_by_id(invite["invited_user_id"])
+
     db.cancel_invite(invite_id)
+
+    # Log event
+    events.append_event(
+        event_type="invite_cancelled",
+        aggregate_type="group",
+        aggregate_id=group["id"],
+        payload={
+            "user_id": invite["invited_user_id"],
+            "user_email": invited_user["email"] if invited_user else None,
+        },
+        actor_id=g.user["id"],
+    )
+
     return redirect(url_for("group_settings", group_id=invite["group_id"]))
 
 
@@ -506,7 +664,7 @@ def new_expense(group_id):
         if not error:
             payers = [{"user_id": paid_by, "amount_cents": amount_cents}]
 
-            db.create_expense(
+            new_expense = db.create_expense(
                 group_id=group_id,
                 total_amount_cents=amount_cents,
                 currency=currency,
@@ -517,6 +675,20 @@ def new_expense(group_id):
                 splits=splits,
                 created_by=g.user["id"],
             )
+
+            # Log event
+            events.append_event(
+                event_type="expense_created",
+                aggregate_type="group",
+                aggregate_id=group_id,
+                payload={
+                    "expense_id": new_expense["id"],
+                    "description": description,
+                    "amount": bal.format_amount(amount_cents, currency),
+                },
+                actor_id=g.user["id"],
+            )
+
             return redirect(url_for("view_group", group_id=group_id))
 
     return render_template(
@@ -610,6 +782,20 @@ def edit_expense(expense_id):
                 splits=splits,
                 updated_by=g.user["id"],
             )
+
+            # Log event
+            events.append_event(
+                event_type="expense_updated",
+                aggregate_type="group",
+                aggregate_id=expense["group_id"],
+                payload={
+                    "expense_id": expense_id,
+                    "description": description,
+                    "amount": bal.format_amount(amount_cents, currency),
+                },
+                actor_id=g.user["id"],
+            )
+
             return redirect(url_for("view_expense", expense_id=expense_id))
 
     return render_template(
@@ -633,7 +819,24 @@ def delete_expense(expense_id):
         abort(403)
 
     group_id = expense["group_id"]
+    description = expense["description"]
+    amount = bal.format_amount(expense["total_amount_cents"], expense["currency"])
+
     db.delete_expense(expense_id)
+
+    # Log event
+    events.append_event(
+        event_type="expense_deleted",
+        aggregate_type="group",
+        aggregate_id=group_id,
+        payload={
+            "expense_id": expense_id,
+            "description": description,
+            "amount": amount,
+        },
+        actor_id=g.user["id"],
+    )
+
     return redirect(url_for("view_group", group_id=group_id))
 
 
@@ -682,7 +885,7 @@ def new_settlement(group_id):
                 error=error,
             )
 
-        db.create_settlement(
+        settlement_id = db.create_settlement(
             group_id=group_id,
             paid_by=paid_by,
             paid_to=paid_to,
@@ -692,6 +895,21 @@ def new_settlement(group_id):
             settlement_date=settlement_date,
             created_by=g.user["id"],
         )
+
+        # Log event
+        events.append_event(
+            event_type="settlement_created",
+            aggregate_type="group",
+            aggregate_id=group_id,
+            payload={
+                "settlement_id": settlement_id,
+                "paid_by": paid_by,
+                "paid_to": paid_to,
+                "amount": bal.format_amount(amount_cents, currency),
+            },
+            actor_id=g.user["id"],
+        )
+
         return redirect(url_for("view_group", group_id=group_id))
 
     return render_template(

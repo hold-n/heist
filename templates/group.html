@@ -7,7 +7,7 @@
         <div class="text-sm muted">{{ members|length }} member{{ 's' if members|length != 1 else '' }} • {{ group.default_currency }}</div>
     </div>
     <div class="row">
-        {% if is_creator %}
+        {% if is_manager %}
         <a href="{{ url_for('group_settings', group_id=group.id) }}" class="btn btn-muted">Settings</a>
         {% else %}
         <form method="POST" action="{{ url_for('leave_group', group_id=group.id) }}">
@@ -24,7 +24,7 @@
         {% for member in members %}
         <span class="tag">
             {{ member.display_name or member.username or member.email }}
-            {% if member.id == group.created_by %}<span class="badge">Creator</span>{% endif %}
+            {% if member.is_manager %}<span class="badge">Manager</span>{% endif %}
         </span>
         {% endfor %}
     </div>
@@ -142,6 +142,17 @@
 
 <div class="section">
     <h2>Activity</h2>
+    {% if activity %}
+    <div class="stack-sm">
+        {% for event in activity %}
+        <div class="flex flex-between flex-center p-sm border-b">
+            <span class="text-sm">{{ format_event(event, member_lookup) }}</span>
+            <span class="text-sm muted">{{ event.created_at[:16].replace('T', ' ') }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
     <p class="empty">No activity yet</p>
+    {% endif %}
 </div>
 {% endblock %}

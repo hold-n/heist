@@ -85,21 +85,31 @@ Goal: All split types working.
 - [x] Live preview (client-side JS)
 - [x] Validation
 
-## Phase 9: Exchange Rates & Simplification
+## Phase 9: Exchange Rates & Simplification ✅
 Goal: Multi-currency support with settlement suggestions.
 
-- [ ] Fetch ECB rates
-- [ ] Cache in DB
-- [ ] API endpoint for rates
-- [ ] Simplification algorithm
-- [ ] "Settle up" suggestions
+- [x] Fetch ECB rates
+- [x] Cache in DB
+- [x] API endpoint for rates
+- [x] Simplification algorithm
+- [x] "Settle up" suggestions
 
-## Phase 10: Activity Feed
-Goal: Full activity logging.
+## Phase 10: Event Sourcing & Activity Feed
+Goal: Implement event sourcing architecture and activity feed.
 
-- [ ] Log all actions
-- [ ] Activity feed partial
-- [ ] Display in group view
+- [ ] Add events table to schema
+- [ ] Create events.py module (append event, helpers)
+- [ ] Migrate existing writes to emit events:
+  - [ ] user_created, user_updated
+  - [ ] group_created, group_updated
+  - [ ] member_joined, member_left, member_removed
+  - [ ] member_invited, invite_accepted, invite_declined, invite_cancelled
+  - [ ] expense_created, expense_updated, expense_deleted
+  - [ ] settlement_created, settlement_updated, settlement_deleted
+- [ ] Add manager system (is_manager column, promote/step-down)
+  - [ ] member_promoted, manager_stepped_down events
+- [ ] Activity feed: query events table for group
+- [ ] Display activity in group view
 
 ## Phase 11: Polish
 Goal: Error handling, edge cases, QR codes.
@@ -113,4 +123,4 @@ Goal: Error handling, edge cases, QR codes.
 ---
 
 ## Current Status
-**Phase 8 complete. Starting Phase 9 (Exchange Rates & Simplification).**
+**Phase 9 complete. Starting Phase 10 (Activity Feed).**
