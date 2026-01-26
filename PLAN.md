@@ -195,3 +195,27 @@ Goal: True event sourcing where events drive state.
 - [ ] Refactor writes to: validate → insert event → update materialized tables
 - [ ] Event handlers that update materialized tables from events
 - [ ] Ensure consistency between events and materialized state
+
+---
+
+## Future Phases
+
+### Phase 20: Pagination
+- [ ] Paginate expenses list in group view
+- [ ] Paginate activity feed
+- [ ] Paginate admin lists (users, groups, events)
+
+### Phase 21: CSV Export
+- [ ] Export group expenses as CSV
+- [ ] Export group balances as CSV
+
+### Phase 22: Telegram Integration
+- [ ] Store telegram handle on user profile
+- [ ] Telegram bot for notifications
+- [ ] Notify on new expenses, settlements, invites
+
+### Phase 23: Public Auth
+- [ ] Passkeys/WebAuthn support
+- [ ] OAuth providers (Google, GitHub)
+- [ ] Magic link email login
+- [ ] Telegram Login
