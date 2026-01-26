@@ -65,13 +65,15 @@ Special exe.dev URLs:
 
 ### Setup
 - [ ] Project structure, requirements.txt
-- [ ] Database schema (schema.sql)
+- [ ] Database schema (schema.sql) with PRAGMA foreign_keys = ON
 - [ ] Database connection helper (db.py)
 - [ ] Flask app with middleware for auth (app.py)
-- [ ] Server-side sessions (Flask-Session, filesystem)
+- [ ] Server-side sessions (Flask-Session, filesystem, no expiry)
 - [ ] Gunicorn config
 - [ ] systemd service file
-- [ ] Base HTML template with CSS
+- [ ] Base HTML template with nav header (logo, username link)
+- [ ] CSS (flat, minimal, responsive)
+- [ ] Error pages (400, 403, 404, 500)
 
 ### Auth & Users
 - [ ] Read exe.dev headers on each request
@@ -91,7 +93,7 @@ Special exe.dev URLs:
 - [ ] Generate invite link
 - [ ] Display invite QR code
 - [ ] Join via invite link
-- [ ] Invite user by username or email (creates pending invite)
+- [ ] Invite user by username or email (creates pending invite, or shows notification if duplicate)
 - [ ] Accept/decline invite
 - [ ] Cancel pending invite (creator)
 - [ ] Leave group (if balance zero)
@@ -111,7 +113,7 @@ Special exe.dev URLs:
 - [ ] Live preview of split
 - [ ] Validation (percentages sum to 100, exact sums to total)
 - [ ] Edit expense
-- [ ] Delete expense (with confirmation)
+- [ ] Delete expense (two-press confirmation)
 - [ ] Expense detail view
 
 ### Settlements
@@ -276,6 +278,7 @@ Single scrollable page with sections:
 - Rename group
 - Change default currency
 - Invite member by username or email (sends invite, must accept)
+- If user already member or has pending invite, show notification (no duplicate invite)
 - Magic invite link (copy button)
 - QR code for invite link
 - Pending invites list (can cancel)
@@ -290,8 +293,8 @@ Single scrollable page with sections:
 Separate page (no modals):
 - Description input
 - Amount input
-- Currency dropdown
-- Date picker (defaults to today)
+- Currency dropdown (defaults to group's default currency)
+- Date/time picker (defaults to now)
 - Paid by dropdown (defaults to current user)
 - Split type tabs: Equal | Percentage | Shares | Exact
 - Participant checkboxes (all checked by default)
@@ -302,12 +305,12 @@ Separate page (no modals):
   - Exact: checkbox + amount input per person (must sum to total)
 - Live preview of who owes what
 - Submit / Cancel buttons
-- For edit: Delete button (with confirmation)
+- For edit: Delete button (two-press: first press changes to "Confirm delete", second press deletes)
 
 ### 7. Settlement Form (`/groups/<id>/settlements/new`)
 Separate page:
-- From dropdown (who paid)
-- To dropdown (who received)
+- "Who paid" dropdown
+- "Who received" dropdown
 - Amount input
 - Currency dropdown
 - Date picker
@@ -327,8 +330,17 @@ Separate page:
 - View/edit display name
 - View email (from exe.dev, read-only for now)
 - Future: telegram handle for notifications
+- Back link to groups list
 
 ## UI Design Principles
+
+### Navigation
+- **Persistent header**: Always visible, contains:
+  - App name/logo (links to groups list)
+  - Current user's username (links to profile)
+- **Back buttons**: On form pages and detail pages, link back to parent
+- **No breadcrumbs**: Keep it simple
+- **No hamburger menus**: Content scrolls, nav stays visible
 
 ### Layout
 - **Minimal**: No unnecessary elements
@@ -369,9 +381,18 @@ Separate page:
 - Subtle transitions on hover states (0.15s)
 - No sliding, fading, or disappearing elements
 
+### Loading & Rendering
+- **Server-side rendering**: Full pages rendered on server, no progressive loading
+- **No spinners**: Aim to avoid loading states entirely
+- **HTMX for partials**: Only for refreshing sections without full page reload
+- **Live preview**: Client-side JS calculates split preview (no server round-trip)
+
 ## Database Schema
 
 ```sql
+-- Enable foreign key enforcement (must be done on each connection)
+PRAGMA foreign_keys = ON;
+
 -- Users (our own entity, currently auto-created from exe.dev headers)
 CREATE TABLE users (
     id TEXT PRIMARY KEY,  -- UUID
@@ -416,7 +437,7 @@ CREATE TABLE expenses (
     id TEXT PRIMARY KEY,  -- UUID
     group_id TEXT REFERENCES groups(id),
     paid_by TEXT REFERENCES users(id),
-    amount DECIMAL(10,2) NOT NULL,
+    amount_cents INTEGER NOT NULL,  -- stored as cents to avoid floating point
     currency TEXT NOT NULL DEFAULT 'EUR',
     description TEXT,
     expense_date TIMESTAMP NOT NULL,  -- UTC, includes time
@@ -431,8 +452,8 @@ CREATE TABLE expenses (
 CREATE TABLE expense_splits (
     expense_id TEXT REFERENCES expenses(id) ON DELETE CASCADE,
     user_id TEXT REFERENCES users(id),
-    share_value DECIMAL(10,4) NOT NULL, -- meaning depends on split_type
-    owed_amount DECIMAL(10,2) NOT NULL, -- calculated amount this user owes
+    share_value INTEGER NOT NULL, -- percentage*100, shares count, or cents depending on split_type
+    owed_amount_cents INTEGER NOT NULL, -- calculated amount this user owes in cents
     PRIMARY KEY (expense_id, user_id)
 );
 
@@ -442,7 +463,7 @@ CREATE TABLE settlements (
     group_id TEXT REFERENCES groups(id),
     paid_by TEXT REFERENCES users(id),
     paid_to TEXT REFERENCES users(id),
-    amount DECIMAL(10,2) NOT NULL,
+    amount_cents INTEGER NOT NULL,  -- stored as cents
     currency TEXT NOT NULL DEFAULT 'EUR',
     note TEXT,
     settlement_date TIMESTAMP NOT NULL,  -- UTC, includes time
@@ -465,7 +486,7 @@ CREATE TABLE activity_log (
 -- Exchange rate cache
 CREATE TABLE exchange_rates (
     currency TEXT PRIMARY KEY,
-    rate_to_eur DECIMAL(10,6) NOT NULL,
+    rate_to_eur REAL NOT NULL,  -- exchange rates are OK as float
     fetched_at TIMESTAMP NOT NULL
 );
 ```
@@ -495,7 +516,7 @@ POST /groups/<id>/members/<uid>/remove → Remove member (creator only)
 POST /groups/<id>/invite              → Send invite to user by username or email (creator only)
 POST /invites/<id>/accept               → Accept group invite
 POST /invites/<id>/decline              → Decline group invite
-POST /groups/<id>/invites/<id>/cancel   → Cancel pending invite (creator only)
+POST /invites/<id>/cancel               → Cancel pending invite (creator only)
 GET  /profile                           → User profile page
 POST /profile                           → Update profile (username, display_name)
 ```
@@ -580,6 +601,23 @@ heist/
 - SQL injection prevented via parameterized queries
 - CSRF protection via Flask-WTF or manual tokens
 - Invite tokens are random UUIDs (unguessable)
+- Sessions don't expire (rely on exe.dev auth)
+
+## Input Validation
+
+- **Username**: 3-30 characters, alphanumeric + underscore only
+- **Display name**: max 100 characters
+- **Group name**: max 100 characters
+- **Expense description**: max 500 characters
+- **Settlement note**: max 500 characters
+- **Amount**: max 999,999,999.99 (stored as cents, max INTEGER safe)
+- All text fields trimmed of leading/trailing whitespace
+
+## Error Handling
+
+- Standard error pages for 400, 403, 404, 500
+- Form validation errors shown inline
+- Duplicate invite attempt shows notification (not error)
 
 ## Development Setup
 
