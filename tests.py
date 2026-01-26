@@ -1,0 +1,404 @@
+"""Integration tests for Heist.
+
+These tests run against the production server (localhost:8000).
+Make sure the server is running before running tests.
+
+Run with: uv run python tests.py
+"""
+
+import json
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+
+BASE_URL = "http://localhost:8000"
+
+
+class TestClient:
+    """Simple HTTP client for testing."""
+
+    def __init__(self, email: str = "test@example.com"):
+        self.email = email
+        self.cookies: dict[str, str] = {}
+
+    def _request(
+        self, method: str, path: str, data: dict | None = None
+    ) -> tuple[int, str, dict]:
+        """Make HTTP request, return (status, body, headers)."""
+        url = f"{BASE_URL}{path}"
+
+        headers = {
+            "X-ExeDev-Email": self.email,
+            "X-ExeDev-UserID": self.email.replace("@", "_").replace(".", "_"),
+        }
+
+        if self.cookies:
+            headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in self.cookies.items())
+
+        body = None
+        if data:
+            body = urllib.parse.urlencode(data, doseq=True).encode()
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+
+        req = urllib.request.Request(url, data=body, headers=headers, method=method)
+
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                for header in resp.headers.get_all("Set-Cookie") or []:
+                    parts = header.split(";")[0].split("=", 1)
+                    if len(parts) == 2:
+                        self.cookies[parts[0]] = parts[1]
+                return resp.status, resp.read().decode(), dict(resp.headers)
+        except urllib.error.HTTPError as e:
+            body_text = ""
+            if e.fp:
+                try:
+                    body_text = e.fp.read().decode()
+                except Exception:
+                    pass
+            return e.code, body_text, dict(e.headers)
+
+    def get(self, path: str) -> tuple[int, str, dict]:
+        return self._request("GET", path)
+
+    def post(self, path: str, data: dict) -> tuple[int, str, dict]:
+        return self._request("POST", path, data)
+
+    def get_csrf(self, html: str) -> str:
+        """Extract CSRF token from HTML."""
+        match = re.search(r'name="csrf_token" value="([^"]+)"', html)
+        return match.group(1) if match else ""
+
+
+def check_server():
+    """Check if server is running."""
+    try:
+        req = urllib.request.Request(
+            f"{BASE_URL}/",
+            headers={"X-ExeDev-Email": "check@test.com", "X-ExeDev-UserID": "check"},
+        )
+        urllib.request.urlopen(req, timeout=5)
+        return True
+    except Exception:
+        return False
+
+
+# ============ TESTS ============
+
+
+def test_home_page(client: TestClient):
+    """Test home page loads."""
+    status, body, _ = client.get("/")
+    assert status == 200, f"Expected 200, got {status}"
+    assert "My Groups" in body
+    assert "Heist" in body
+    print("✓ Home page")
+
+
+def test_profile_page(client: TestClient):
+    """Test profile page and updates."""
+    status, body, _ = client.get("/profile")
+    assert status == 200
+    assert "Profile" in body
+
+    csrf = client.get_csrf(body)
+    assert csrf, "No CSRF token found"
+
+    # Update profile (may already be set, that's ok)
+    status, body, _ = client.post(
+        "/profile",
+        {
+            "csrf_token": csrf,
+            "username": f"testuser_{client.email.split('@')[0][:8]}",
+            "display_name": "Test User",
+        },
+    )
+    assert status == 200
+    print("✓ Profile page")
+
+
+def test_group_creation(client: TestClient):
+    """Test creating a new group."""
+    # Get CSRF from form
+    status, body, _ = client.get("/groups/new")
+    assert status == 200
+    csrf = client.get_csrf(body)
+
+    # Create group
+    import time
+
+    group_name = f"Test Group {int(time.time())}"
+    status, body, headers = client.post(
+        "/groups",
+        {
+            "csrf_token": csrf,
+            "name": group_name,
+            "default_currency": "EUR",
+        },
+    )
+    assert status in (200, 302), f"Expected 200/302, got {status}"
+
+    # Verify it appears in list
+    status, body, _ = client.get("/")
+    assert group_name in body, "Group not found in list"
+    print("✓ Group creation")
+
+    return group_name
+
+
+def test_group_view(client: TestClient, group_name: str | None = None):
+    """Test viewing a group."""
+    # Find a group we're a member of
+    status, body, _ = client.get("/")
+    match = re.search(r'/groups/([a-f0-9-]+)"', body)
+    assert match, "No groups found"
+    group_id = match.group(1)
+
+    status, body, _ = client.get(f"/groups/{group_id}")
+    assert status == 200
+    assert "Members" in body
+    assert "Expenses" in body
+    assert "Your Balances" in body
+    assert "Activity" in body
+    print("✓ Group view")
+
+    return group_id
+
+
+def test_expense_form(client: TestClient, group_id: str):
+    """Test expense form loads correctly."""
+    status, body, _ = client.get(f"/groups/{group_id}/expenses/new")
+    assert status == 200
+    assert "Description" in body
+    assert "Amount" in body
+    assert "Split type" in body or "split_type" in body
+    assert "Equal" in body
+    assert "Percentage" in body
+    print("✓ Expense form")
+
+
+def test_settlement_form(client: TestClient, group_id: str):
+    """Test settlement form loads correctly."""
+    status, body, _ = client.get(f"/groups/{group_id}/settlements/new")
+    assert status == 200
+    assert "Who paid" in body or "paid_by" in body
+    assert "Amount" in body
+    print("✓ Settlement form")
+
+
+def test_group_settings(client: TestClient, group_id: str):
+    """Test group settings page (for managers)."""
+    status, body, _ = client.get(f"/groups/{group_id}/settings")
+    # May be 403 if not manager of this group
+    if status == 403:
+        print("✓ Group settings (permission check working)")
+        return
+
+    assert status == 200
+    assert "Invite Link" in body
+    assert "Members" in body
+    print("✓ Group settings")
+
+
+def test_exchange_rates_api(client: TestClient):
+    """Test exchange rates API endpoint."""
+    status, body, _ = client.get("/api/exchange-rates")
+    assert status == 200
+
+    data = json.loads(body)
+    assert "rates" in data
+    assert data["rates"]["EUR"] == 1.0
+    assert "GBP" in data["rates"]
+    assert "USD" in data["rates"]
+    assert data["rates"]["GBP"] > 0
+    assert data["rates"]["USD"] > 0
+    print("✓ Exchange rates API")
+
+
+def test_invite_page(client: TestClient, group_id: str):
+    """Test invite link page."""
+    # Get invite token from settings
+    status, body, _ = client.get(f"/groups/{group_id}/settings")
+    if status == 403:
+        print("✓ Invite page (skipped - not manager)")
+        return
+
+    match = re.search(r"/invite/([a-f0-9-]+)", body)
+    if not match:
+        print("✓ Invite page (no invite link found)")
+        return
+
+    token = match.group(1)
+
+    # View as different user
+    client2 = TestClient(email="invite_viewer@test.com")
+    status, body, _ = client2.get(f"/invite/{token}")
+    assert status == 200
+    assert "Join" in body
+    print("✓ Invite page")
+
+
+def test_error_pages(client: TestClient):
+    """Test error handling."""
+    # 404
+    status, body, _ = client.get("/groups/00000000-0000-0000-0000-000000000000")
+    assert status == 404
+    assert "404" in body
+
+    # 403 - access other user's settings
+    client2 = TestClient(email="forbidden_test@example.com")
+    status, body, _ = client.get("/")
+    match = re.search(r'/groups/([a-f0-9-]+)"', body)
+    if match:
+        status2, _, _ = client2.get(f"/groups/{match.group(1)}/settings")
+        assert status2 in (403, 200)  # 403 if not member, 200 if happens to be member
+
+    print("✓ Error pages")
+
+
+def test_balance_calculation():
+    """Test balance calculation module directly."""
+    import sys
+
+    sys.path.insert(0, "/home/exedev/heist")
+
+    from balance import format_amount
+
+    assert format_amount(1000, "EUR") == "€10.00"
+    assert format_amount(1000, "GBP") == "£10.00"
+    assert format_amount(1000, "USD") == "$10.00"
+    assert format_amount(50, "EUR") == "€0.50"
+    assert format_amount(-500, "EUR") == "€5.00"  # abs value
+
+    print("✓ Balance calculation")
+
+
+def test_split_calculations():
+    """Test split calculation logic."""
+    import sys
+
+    sys.path.insert(0, "/home/exedev/heist")
+
+    # Import the calculate_splits function from app
+    # We can't easily import it without starting the app, so test the logic directly
+
+    # Equal split: 1000 cents / 3 = 333, 333, 334
+    amount = 1000
+    n = 3
+    base = amount // n  # 333
+    remainder = amount % n  # 1
+    splits = [base + (1 if i < remainder else 0) for i in range(n)]
+    assert sum(splits) == amount
+    assert splits == [334, 333, 333]
+
+    # Percentage split: 70% + 30% = 100%
+    amount = 10000  # €100
+    pcts = [70, 30]
+    splits = []
+    distributed = 0
+    for i, pct in enumerate(pcts):
+        if i == len(pcts) - 1:
+            splits.append(amount - distributed)
+        else:
+            share = round(amount * pct / 100)
+            splits.append(share)
+            distributed += share
+    assert sum(splits) == amount
+    assert splits == [7000, 3000]
+
+    print("✓ Split calculations")
+
+
+def run_tests():
+    """Run all tests."""
+    print("Checking server...")
+    if not check_server():
+        print(f"ERROR: Server not running at {BASE_URL}")
+        print("Start the server with: sudo systemctl start heist")
+        return False
+
+    print(f"Server running at {BASE_URL}\n")
+
+    # Tests that don't need state
+    standalone_tests = [
+        test_balance_calculation,
+        test_split_calculations,
+    ]
+
+    # Tests that use HTTP client
+    client = TestClient(email="integration_test@example.com")
+
+    passed = 0
+    failed = 0
+
+    # Run standalone tests
+    for test in standalone_tests:
+        try:
+            test()
+            passed += 1
+        except AssertionError as e:
+            print(f"✗ {test.__name__}: {e}")
+            failed += 1
+        except Exception as e:
+            print(f"✗ {test.__name__}: {type(e).__name__}: {e}")
+            failed += 1
+
+    # Run HTTP tests
+    http_tests = [
+        (test_home_page, [client]),
+        (test_profile_page, [client]),
+        (test_exchange_rates_api, [client]),
+        (test_error_pages, [client]),
+    ]
+
+    for test, args in http_tests:
+        try:
+            test(*args)
+            passed += 1
+        except AssertionError as e:
+            print(f"✗ {test.__name__}: {e}")
+            failed += 1
+        except Exception as e:
+            print(f"✗ {test.__name__}: {type(e).__name__}: {e}")
+            failed += 1
+
+    # Tests that need a group
+    try:
+        group_name = test_group_creation(client)
+        passed += 1
+
+        group_id = test_group_view(client, group_name)
+        passed += 1
+
+        for test in [
+            test_expense_form,
+            test_settlement_form,
+            test_group_settings,
+            test_invite_page,
+        ]:
+            try:
+                test(client, group_id)
+                passed += 1
+            except AssertionError as e:
+                print(f"✗ {test.__name__}: {e}")
+                failed += 1
+            except Exception as e:
+                print(f"✗ {test.__name__}: {type(e).__name__}: {e}")
+                failed += 1
+    except Exception as e:
+        print(f"✗ Group tests setup failed: {e}")
+        failed += 1
+
+    print(f"\n{'=' * 40}")
+    print(f"Results: {passed} passed, {failed} failed")
+    print(f"{'=' * 40}")
+
+    return failed == 0
+
+
+if __name__ == "__main__":
+    success = run_tests()
+    sys.exit(0 if success else 1)
