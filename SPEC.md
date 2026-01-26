@@ -258,6 +258,7 @@ Result:
 ### Exchange Rates
 - Source: European Central Bank daily XML feed (free, no API key)
 - Cached on backend, refresh if older than 24 hours
+- If ECB unavailable, use stale cached rates (show "rates as of DATE" warning)
 - Base currency: EUR; supported: EUR, GBP, USD
 - Used for simplification and settlement display
 
@@ -326,17 +327,18 @@ Single scrollable page with sections:
 ### 6. Expense Form (`/groups/<id>/expenses/new`, `/expenses/<id>/edit`)
 Separate page (no modals):
 - Description input
-- Amount input
 - Currency dropdown (defaults to group's default currency)
 - Date/time picker (defaults to now)
 - **Paid by section** (default: single payer mode):
+  - Amount input
   - "Paid by" dropdown (defaults to current user)
   - "Split payment..." link to expand multiple payers
   - **Multiple payers mode** (when expanded):
-    - List of payers, each with name + amount input
+    - Amount input hidden (total is sum of payer amounts)
+    - List of payers, each with name dropdown + amount input
     - "Add payer" button
-    - Total shown (sum of all payer amounts, must match expense amount)
-    - "Single payer" link to collapse back
+    - Total shown (calculated from payer amounts)
+    - "Single payer" link to collapse back (restores amount input)
 - Split type tabs: Equal | Percentage | Shares | Exact
 - Participant checkboxes (all checked by default)
 - Per split type:
@@ -348,7 +350,7 @@ Separate page (no modals):
 - Submit / Cancel buttons
 - For edit: Delete button (two-press: first press changes to "Confirm delete", second press deletes)
 
-### 7. Settlement Form (`/groups/<id>/settlements/new`)
+### 7. Settlement Form (`/groups/<id>/settlements/new`, `/settlements/<id>/edit`)
 Separate page:
 - "Who paid" dropdown
 - "Who received" dropdown
@@ -356,24 +358,31 @@ Separate page:
 - Currency dropdown
 - Date picker
 - Note input (optional)
-- Current exchange rate shown
+- Current exchange rate shown (informational, for cross-currency context)
 - Submit / Cancel buttons
+- For edit: Delete button (two-press confirmation)
 
-### 8. Expense Detail (`/expenses/<id>`)
+### 8. Settlement Detail (`/settlements/<id>`)
+- Full settlement details
+- Who paid, who received, amount, date, note
+- Edit button
+- Back to group link
+
+### 9. Expense Detail (`/expenses/<id>`)
 - Full expense details
 - Who paid, amount, date, description
 - Split breakdown (who owes what)
 - Edit button
 - Back to group link
 
-### 9. User Profile (`/profile`)
+### 10. User Profile (`/profile`)
 - View/edit username (unique, for discovery)
 - View/edit display name
 - View email (from exe.dev, read-only for now)
 - Future: telegram handle for notifications
 - Back link to groups list
 
-### 10. Admin Panel (`/admin`) - admins only
+### 11. Admin Panel (`/admin`) - admins only
 
 **Dashboard (`/admin`)**
 - System stats: total users, groups, expenses, settlements
@@ -573,7 +582,9 @@ CREATE TABLE settlements (
     note TEXT,
     settlement_date TIMESTAMP NOT NULL,  -- UTC, includes time
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    created_by TEXT REFERENCES users(id)
+    created_by TEXT REFERENCES users(id),
+    updated_at TIMESTAMP,
+    updated_by TEXT REFERENCES users(id)
 );
 
 -- Activity feed: query events table filtered by aggregate_id (group_id)
@@ -605,6 +616,7 @@ POST /expenses/<id>             → Update expense (redirect to group)
 POST /expenses/<id>/delete      → Delete expense (redirect to group)
 GET  /groups/<id>/settlements/new → New settlement form
 POST /groups/<id>/settlements   → Create settlement (redirect to group)
+GET  /settlements/<id>          → Settlement detail
 GET  /settlements/<id>/edit     → Edit settlement form
 POST /settlements/<id>          → Update settlement (redirect to group)
 POST /settlements/<id>/delete   → Delete settlement (redirect to group)
@@ -697,6 +709,7 @@ heist/
 │   ├── group_settings.html
 │   ├── expense.html    # Expense detail
 │   ├── expense_form.html # Create/edit expense
+│   ├── settlement.html   # Settlement detail
 │   ├── settlement_form.html  # Create/edit settlement
 │   ├── invite.html     # Join group
 │   ├── profile.html    # User profile
@@ -826,7 +839,8 @@ sudo systemctl start heist
 6. **Exchange Rates**: ECB fetching, caching, multi-currency display
 7. **Group Management**: Settings, invites (via events), invite links, QR codes, leave/remove
 8. **Activity Feed**: Query and display events for group
-9. **Polish**: Validation, error handling, mobile testing, production deployment
+9. **Admin Panel**: Dashboard, users list, groups list, events log, search
+10. **Polish**: Validation, error handling, mobile testing, production deployment
 
 ## TODO / Future Enhancements
 
