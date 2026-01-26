@@ -101,8 +101,10 @@ Special exe.dev URLs:
 - [ ] Invite user by username or email (creates pending invite, or shows notification if duplicate)
 - [ ] Accept/decline invite
 - [ ] Cancel pending invite (creator)
-- [ ] Leave group (if balance zero)
-- [ ] Remove member (creator, if balance zero)
+- [ ] Leave group (if balance zero and not manager)
+- [ ] Remove member (managers only, if balance zero)
+- [ ] Promote member to manager
+- [ ] Step down as manager (not if last manager)
 
 ### Expenses
 - [ ] Create expense form (separate page)
@@ -177,17 +179,19 @@ Special exe.dev URLs:
 
 ### Groups
 - Named collection of users
-- Created by a user (the "creator")
+- Has one or more managers (creator becomes first manager)
 - Has a magic invite link for others to join
 - Has a default currency (EUR, GBP, or USD)
 - Groups are retained indefinitely (no deletion)
 
 ### Group Membership
-- Creator can invite members by username or email (must exist in DB - i.e., must have logged in once)
+- Managers can invite members by username or email (must exist in DB - i.e., must have logged in once)
 - Invited user must accept the invite to join
-- Creator can generate magic invite links for anyone to join
-- Members can leave if their balance is zero
-- Creator can remove members if their balance is zero
+- Managers can generate magic invite links for anyone to join
+- Members can leave if their balance is zero (managers cannot leave, must step down first)
+- Managers can remove non-manager members if their balance is zero
+- Managers can promote members to manager
+- Managers can step down (only if not the last manager)
 
 ### Expenses
 - **Payers**: One or more people who paid (must be group members), each with their own amount
@@ -258,8 +262,8 @@ Single scrollable page with sections:
 **Header**
 - Group name
 - Member avatars/names
-- Settings link (for creator)
-- "Leave group" button (if balance is zero)
+- Settings link (for managers)
+- "Leave group" button (if balance is zero and not a manager)
 
 **Your Balances**
 - Per-currency balances with each member
@@ -287,7 +291,7 @@ Single scrollable page with sections:
 - Submit → creates group, redirects to group view
 
 ### 4. Group Settings (`/groups/<id>/settings`)
-- Only accessible by group creator
+- Only accessible by managers
 - Rename group
 - Change default currency
 - Invite member by username or email (sends invite, must accept)
@@ -295,7 +299,10 @@ Single scrollable page with sections:
 - Magic invite link (copy button)
 - QR code for invite link
 - Pending invites list (can cancel)
-- Members list with "remove" button (if balance zero)
+- Members list with:
+  - "Promote to manager" button (for non-managers)
+  - "Remove" button (for non-managers with zero balance)
+- Manager list with "Step down" button (disabled if last manager)
 
 ### 5. Join Group (`/invite/<token>`)
 - Shows group name
@@ -429,7 +436,8 @@ CREATE INDEX idx_events_type ON events(event_type);
 -- Event types:
 -- user_created, user_updated
 -- group_created, group_updated
--- member_joined, member_left, member_removed, member_invited, invite_accepted, invite_declined, invite_cancelled
+-- member_joined, member_left, member_removed, member_promoted, manager_stepped_down
+-- member_invited, invite_accepted, invite_declined, invite_cancelled
 -- expense_created, expense_updated, expense_deleted
 -- settlement_created
 
@@ -451,7 +459,6 @@ CREATE TABLE groups (
     name TEXT NOT NULL,
     default_currency TEXT NOT NULL DEFAULT 'EUR',
     invite_token TEXT UNIQUE NOT NULL,
-    created_by TEXT REFERENCES users(id),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -459,6 +466,7 @@ CREATE TABLE groups (
 CREATE TABLE group_members (
     group_id TEXT REFERENCES groups(id),
     user_id TEXT REFERENCES users(id),
+    is_manager BOOLEAN NOT NULL DEFAULT FALSE,
     joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (group_id, user_id)
 );
@@ -552,11 +560,13 @@ POST /groups/<id>/settlements   → Create settlement (redirect to group)
 GET  /invite/<token>            → Join group page
 POST /invite/<token>/join       → Join group (redirect to group)
 POST /groups/<id>/leave         → Leave group (redirect to groups list)
-POST /groups/<id>/members/<uid>/remove → Remove member (creator only)
-POST /groups/<id>/invite              → Send invite to user by username or email (creator only)
+POST /groups/<id>/members/<uid>/remove → Remove member (managers only)
+POST /groups/<id>/members/<uid>/promote → Promote to manager (managers only)
+POST /groups/<id>/step-down            → Step down as manager (not if last manager)
+POST /groups/<id>/invite              → Send invite to user by username or email (managers only)
 POST /invites/<id>/accept               → Accept group invite
 POST /invites/<id>/decline              → Decline group invite
-POST /invites/<id>/cancel               → Cancel pending invite (creator only)
+POST /invites/<id>/cancel               → Cancel pending invite (managers only)
 GET  /profile                           → User profile page
 POST /profile                           → Update profile (username, display_name)
 ```
@@ -677,7 +687,7 @@ heist/
 - All routes require exe.dev headers (middleware rejects if missing, returns 401)
 - Exception: `/invite/<token>` page is viewable without auth (but joining requires auth)
 - Users can only access groups they belong to
-- Only group creator can access settings, add/remove members
+- Only group managers can access settings, add/remove members, promote managers
 - SQL injection prevented via parameterized queries
 - CSRF protection: include `<input type="hidden" name="csrf_token" value="{{ csrf_token }}">` in all forms, validate on POST
 - Invite tokens are random UUIDs (unguessable)
