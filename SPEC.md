@@ -60,10 +60,11 @@ mitmdump \
 Special exe.dev URLs:
 - Logout: POST `https://chimera-purple.exe.xyz/__exe.dev/logout`
 
-**Future auth options (for public access, no secrets stored):**
+**Future auth options (for public access, no user secrets stored):**
 - Passkeys/WebAuthn - browser stores private key, we store only public key
 - OAuth providers (Google, GitHub, exe.dev) - we store only provider user ID
 - Magic link to email - no secret stored, link contains signed token
+- Telegram Login - we store only Telegram user ID, bot token on server for verification
 
 ## Implementation Checklist
 
@@ -772,7 +773,8 @@ sudo systemctl start heist
 - [ ] Email notifications (optional)
 - [ ] Recurring expenses
 - [ ] Telegram integration for notifications
-- [ ] Public access with proper auth (no secrets stored):
+- [ ] Public access with proper auth (no user secrets stored):
   - Passkeys/WebAuthn (primary) - browser stores key, we store only public key
   - OAuth providers (Google, GitHub, exe.dev) - we store only provider ID
+  - Telegram Login - we store only Telegram user ID
   - Magic link to email (fallback)
