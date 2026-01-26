@@ -10,6 +10,8 @@ A web application for tracking shared expenses among groups of users. Users can 
 
 - **Backend**: Python with Flask, served via Gunicorn + systemd
 - **Package management**: uv (no pip/conda)
+- **Linting**: ruff
+- **Type checking**: ty
 - **Database**: SQLite with raw SQL (no ORM)
 - **Frontend**: HTMX (latest) + minimal CSS
 - **Auth**: exe.dev headers (`X-ExeDev-UserID`, `X-ExeDev-Email`)
@@ -686,6 +688,10 @@ mitmdump \
   --set modify_headers='/~q/X-Exedev-Userid/testuser123'
 
 # Access at http://localhost:3000
+
+# Lint & type check
+uvx ruff check .
+uvx ty check .
 ```
 
 ## Production Setup
