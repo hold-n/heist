@@ -121,11 +121,20 @@ Goal: Error handling, edge cases, QR codes.
 
 ---
 
-## Current Status
-**Phase 11 complete. Core app is feature-complete.**
+## Phase 12: Admin Panel
+Goal: Read-only admin panel for system oversight.
 
-**Remaining improvements (future):**
-- Responsive testing on mobile
-- More input validation (max lengths enforced)
-- Pagination on expenses/activity
-- CSV export
+- [ ] Add is_admin column to users table
+- [ ] Admin middleware (check is_admin, 403 if not)
+- [ ] Admin link in nav (visible to admins only)
+- [ ] Dashboard with system stats (`/admin`)
+- [ ] Users list with search (`/admin/users`)
+- [ ] User detail (`/admin/users/<id>`)
+- [ ] Groups list with search (`/admin/groups`)
+- [ ] Group detail (`/admin/groups/<id>`)
+- [ ] Events log with filters (`/admin/events`)
+
+---
+
+## Current Status
+**Phase 11 complete. Starting Phase 12 (Admin Panel).**

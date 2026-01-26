@@ -29,9 +29,14 @@
             Heist
         </a>
         {% if current_user %}
-        <a href="{{ url_for('profile') }}" class="header-user">
-            {{ current_user.display_name or current_user.username or current_user.email }}
-        </a>
+        <div class="header-right">
+            {% if current_user.is_admin %}
+            <a href="{{ url_for('admin_dashboard') }}" class="header-admin">Admin</a>
+            {% endif %}
+            <a href="{{ url_for('profile') }}" class="header-user">
+                {{ current_user.display_name or current_user.username or current_user.email }}
+            </a>
+        </div>
         {% endif %}
     </header>
     <main>

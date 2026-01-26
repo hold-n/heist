@@ -45,8 +45,11 @@ a { color: var(--c-accent); }
 }
 .header-logo { display: flex; align-items: center; gap: var(--s-sm); font-size: var(--text-xl); font-weight: 600; color: var(--c-accent); text-decoration: none; }
 .header-chip { width: 28px; height: 28px; }
+.header-right { display: flex; align-items: center; gap: var(--s-md); }
 .header-user { color: var(--c-text); text-decoration: none; font-size: var(--text-base); }
 .header-user:hover { color: var(--c-accent); }
+.header-admin { color: var(--c-muted); text-decoration: none; font-size: var(--text-sm); }
+.header-admin:hover { color: var(--c-accent); }
 
 main { padding: var(--s-lg); max-width: 800px; margin: 0 auto; }
 
@@ -164,6 +167,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
 
 /* Empty state */
 .empty { color: var(--c-muted); text-align: center; padding: var(--s-xl); }
+
+/* Admin stats */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--s-md); }
+.stat-card { background: var(--c-surface); border: 1px solid var(--c-border); padding: var(--s-lg); text-align: center; }
+.stat-value { display: block; font-size: var(--text-2xl); font-weight: 600; color: var(--c-accent); }
+.stat-label { display: block; font-size: var(--text-sm); color: var(--c-muted); margin-top: var(--s-xs); }
 
 /* Balance display */
 .balance-positive { color: var(--c-positive); font-weight: 500; }

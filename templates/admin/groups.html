@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Groups - Admin - Heist{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>Groups</h1>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-muted">Back to Admin</a>
+</div>
+
+<div class="section">
+    <form method="GET" class="row mb-lg">
+        <input type="text" name="q" value="{{ search }}" placeholder="Search by group name">
+        <button type="submit" class="btn btn-primary">Search</button>
+        {% if search %}
+        <a href="{{ url_for('admin_groups') }}" class="btn btn-muted">Clear</a>
+        {% endif %}
+    </form>
+    
+    <p class="text-muted mb-md">{{ groups|length }} group(s)</p>
+    
+    <div class="stack">
+        {% for group in groups %}
+        <a href="{{ url_for('admin_group_detail', group_id=group.id) }}" class="card p-md flex flex-between flex-center">
+            <div>
+                <strong>{{ group.name }}</strong>
+                <div class="text-sm text-muted">{{ group.member_count }} members • {{ group.expense_count }} expenses • {{ group.default_currency }}</div>
+            </div>
+            <span class="text-sm text-muted">{{ group.created_at[:10] }}</span>
+        </a>
+        {% else %}
+        <p class="empty">No groups found</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

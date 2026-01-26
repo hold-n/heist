@@ -614,3 +614,111 @@ def get_group_settlements(group_id):
             (group_id,),
         ).fetchall()
         return [dict(row) for row in rows]
+
+
+# Admin queries
+def is_admin(user_id):
+    """Check if user is an admin."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT is_admin FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+        return row and row["is_admin"]
+
+
+def get_all_users(search=None):
+    """Get all users, optionally filtered by search."""
+    with get_db() as conn:
+        if search:
+            rows = conn.execute(
+                """
+                SELECT * FROM users
+                WHERE email LIKE ? OR username LIKE ? OR display_name LIKE ?
+                ORDER BY created_at DESC
+                """,
+                (f"%{search}%", f"%{search}%", f"%{search}%"),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM users ORDER BY created_at DESC"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_all_groups(search=None):
+    """Get all groups, optionally filtered by search."""
+    with get_db() as conn:
+        if search:
+            rows = conn.execute(
+                """
+                SELECT g.*,
+                       (SELECT COUNT(*) FROM group_members WHERE group_id = g.id) as member_count,
+                       (SELECT COUNT(*) FROM expenses WHERE group_id = g.id) as expense_count
+                FROM groups g
+                WHERE g.name LIKE ?
+                ORDER BY g.created_at DESC
+                """,
+                (f"%{search}%",),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT g.*,
+                       (SELECT COUNT(*) FROM group_members WHERE group_id = g.id) as member_count,
+                       (SELECT COUNT(*) FROM expenses WHERE group_id = g.id) as expense_count
+                FROM groups g
+                ORDER BY g.created_at DESC
+                """
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_user_groups_admin(user_id):
+    """Get all groups a user belongs to (for admin view)."""
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT g.*, gm.is_manager, gm.joined_at
+            FROM groups g
+            JOIN group_members gm ON g.id = gm.group_id
+            WHERE gm.user_id = ?
+            ORDER BY gm.joined_at DESC
+            """,
+            (user_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_system_stats():
+    """Get system-wide statistics."""
+    with get_db() as conn:
+        stats = {}
+        stats["users"] = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        stats["groups"] = conn.execute("SELECT COUNT(*) FROM groups").fetchone()[0]
+        stats["expenses"] = conn.execute("SELECT COUNT(*) FROM expenses").fetchone()[0]
+        stats["settlements"] = conn.execute(
+            "SELECT COUNT(*) FROM settlements"
+        ).fetchone()[0]
+        stats["events"] = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        return stats
+
+
+def get_all_events(event_type=None, aggregate_type=None, limit=100):
+    """Get events with optional filters."""
+    with get_db() as conn:
+        query = "SELECT * FROM events WHERE 1=1"
+        params = []
+
+        if event_type:
+            query += " AND event_type = ?"
+            params.append(event_type)
+        if aggregate_type:
+            query += " AND aggregate_type = ?"
+            params.append(aggregate_type)
+
+        query += " ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+
+        rows = conn.execute(query, params).fetchall()
+        return [dict(row) for row in rows]

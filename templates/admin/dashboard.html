@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard - Heist{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>Admin Dashboard</h1>
+</div>
+
+<div class="section">
+    <h2>System Statistics</h2>
+    <div class="stats-grid">
+        <div class="stat-card">
+            <span class="stat-value">{{ stats.users }}</span>
+            <span class="stat-label">Users</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">{{ stats.groups }}</span>
+            <span class="stat-label">Groups</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">{{ stats.expenses }}</span>
+            <span class="stat-label">Expenses</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">{{ stats.settlements }}</span>
+            <span class="stat-label">Settlements</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">{{ stats.events }}</span>
+            <span class="stat-label">Events</span>
+        </div>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Quick Links</h2>
+    <div class="stack">
+        <a href="{{ url_for('admin_users') }}" class="card p-md">Users &rarr;</a>
+        <a href="{{ url_for('admin_groups') }}" class="card p-md">Groups &rarr;</a>
+        <a href="{{ url_for('admin_events') }}" class="card p-md">Events Log &rarr;</a>
+    </div>
+</div>
+{% endblock %}

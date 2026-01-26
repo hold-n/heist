@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Events Log - Admin - Heist{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>Events Log</h1>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-muted">Back to Admin</a>
+</div>
+
+<div class="section">
+    <form method="GET" class="row mb-lg">
+        <select name="type">
+            <option value="">All event types</option>
+            <option value="group_created" {{ 'selected' if event_type == 'group_created' }}>group_created</option>
+            <option value="member_joined" {{ 'selected' if event_type == 'member_joined' }}>member_joined</option>
+            <option value="member_left" {{ 'selected' if event_type == 'member_left' }}>member_left</option>
+            <option value="member_removed" {{ 'selected' if event_type == 'member_removed' }}>member_removed</option>
+            <option value="member_promoted" {{ 'selected' if event_type == 'member_promoted' }}>member_promoted</option>
+            <option value="expense_created" {{ 'selected' if event_type == 'expense_created' }}>expense_created</option>
+            <option value="expense_updated" {{ 'selected' if event_type == 'expense_updated' }}>expense_updated</option>
+            <option value="expense_deleted" {{ 'selected' if event_type == 'expense_deleted' }}>expense_deleted</option>
+            <option value="settlement_created" {{ 'selected' if event_type == 'settlement_created' }}>settlement_created</option>
+            <option value="invite_accepted" {{ 'selected' if event_type == 'invite_accepted' }}>invite_accepted</option>
+            <option value="invite_declined" {{ 'selected' if event_type == 'invite_declined' }}>invite_declined</option>
+        </select>
+        <select name="agg">
+            <option value="">All aggregate types</option>
+            <option value="group" {{ 'selected' if aggregate_type == 'group' }}>group</option>
+            <option value="user" {{ 'selected' if aggregate_type == 'user' }}>user</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        {% if event_type or aggregate_type %}
+        <a href="{{ url_for('admin_events') }}" class="btn btn-muted">Clear</a>
+        {% endif %}
+    </form>
+    
+    <p class="text-muted mb-md">{{ events|length }} event(s)</p>
+    
+    <div class="stack">
+        {% for event in events %}
+        <div class="card p-sm">
+            <div class="flex flex-between mb-xs">
+                <span class="badge">{{ event.event_type }}</span>
+                <span class="text-sm text-muted">{{ event.created_at }}</span>
+            </div>
+            <div class="text-sm">
+                <span class="text-muted">{{ event.aggregate_type }}:</span> {{ event.aggregate_id[:8] }}...
+                {% if event.actor_id %}
+                <span class="text-muted">by</span> {{ event.actor_id[:8] }}...
+                {% endif %}
+            </div>
+            <details class="mt-xs">
+                <summary class="text-sm text-muted">Payload</summary>
+                <pre class="text-xs mt-xs" style="overflow-x: auto; background: var(--c-bg); padding: var(--s-sm);">{{ event.payload }}</pre>
+            </details>
+        </div>
+        {% else %}
+        <p class="empty">No events found</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ user.display_name or user.email }} - Admin - Heist{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>User Detail</h1>
+    <a href="{{ url_for('admin_users') }}" class="btn btn-muted">Back to Users</a>
+</div>
+
+<div class="section">
+    <h2>Information</h2>
+    <div class="card p-md">
+        <div class="field mb-sm">
+            <label>Email</label>
+            <div>{{ user.email }}</div>
+        </div>
+        <div class="field mb-sm">
+            <label>Username</label>
+            <div>{{ user.username or '(not set)' }}</div>
+        </div>
+        <div class="field mb-sm">
+            <label>Display Name</label>
+            <div>{{ user.display_name or '(not set)' }}</div>
+        </div>
+        <div class="field mb-sm">
+            <label>Created</label>
+            <div>{{ user.created_at }}</div>
+        </div>
+        <div class="field">
+            <label>Admin</label>
+            <div>{{ 'Yes' if user.is_admin else 'No' }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Groups ({{ groups|length }})</h2>
+    {% if groups %}
+    <div class="stack">
+        {% for group in groups %}
+        <a href="{{ url_for('admin_group_detail', group_id=group.id) }}" class="card p-md flex flex-between flex-center">
+            <div>
+                <strong>{{ group.name }}</strong>
+                {% if group.is_manager %}<span class="badge">Manager</span>{% endif %}
+            </div>
+            <span class="text-sm text-muted">Joined {{ group.joined_at[:10] }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty">Not a member of any groups</p>
+    {% endif %}
+</div>
+
+<div class="section">
+    <h2>Recent Activity</h2>
+    {% if events %}
+    <div class="stack">
+        {% for event in events %}
+        <div class="card p-sm">
+            <div class="text-sm">
+                <strong>{{ event.event_type }}</strong>
+                <span class="text-muted">{{ event.created_at }}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty">No recent activity</p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -967,6 +967,95 @@ def api_exchange_rates():
     return jsonify({"rates": supported, "base": "EUR"})
 
 
+# Admin routes
+def require_admin():
+    """Check if current user is admin, abort 403 if not."""
+    if not g.user or not db.is_admin(g.user["id"]):
+        abort(403)
+
+
+@app.route("/admin")
+def admin_dashboard():
+    """Admin dashboard with system stats."""
+    require_admin()
+    stats = db.get_system_stats()
+    return render_template("admin/dashboard.html", stats=stats)
+
+
+@app.route("/admin/users")
+def admin_users():
+    """Admin users list."""
+    require_admin()
+    search = request.args.get("q", "").strip()
+    users = db.get_all_users(search if search else None)
+    return render_template("admin/users.html", users=users, search=search)
+
+
+@app.route("/admin/users/<user_id>")
+def admin_user_detail(user_id):
+    """Admin user detail view."""
+    require_admin()
+    user = db.get_user_by_id(user_id)
+    if not user:
+        abort(404)
+    groups = db.get_user_groups_admin(user_id)
+    user_events = db.get_all_events(aggregate_type="user", limit=20)
+    user_events = [e for e in user_events if e["actor_id"] == user_id][:20]
+    return render_template(
+        "admin/user_detail.html", user=user, groups=groups, events=user_events
+    )
+
+
+@app.route("/admin/groups")
+def admin_groups():
+    """Admin groups list."""
+    require_admin()
+    search = request.args.get("q", "").strip()
+    groups = db.get_all_groups(search if search else None)
+    return render_template("admin/groups.html", groups=groups, search=search)
+
+
+@app.route("/admin/groups/<group_id>")
+def admin_group_detail(group_id):
+    """Admin group detail view."""
+    require_admin()
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    members = db.get_group_members(group_id)
+    expenses = db.get_group_expenses(group_id)
+    settlements = db.get_group_settlements(group_id)
+    balances = bal.calculate_balances(group_id)
+    return render_template(
+        "admin/group_detail.html",
+        group=group,
+        members=members,
+        expenses=expenses,
+        settlements=settlements,
+        balances=balances,
+        format_amount=bal.format_amount,
+    )
+
+
+@app.route("/admin/events")
+def admin_events():
+    """Admin events log."""
+    require_admin()
+    event_type = request.args.get("type", "").strip()
+    aggregate_type = request.args.get("agg", "").strip()
+    events_list = db.get_all_events(
+        event_type=event_type if event_type else None,
+        aggregate_type=aggregate_type if aggregate_type else None,
+        limit=200,
+    )
+    return render_template(
+        "admin/events.html",
+        events=events_list,
+        event_type=event_type,
+        aggregate_type=aggregate_type,
+    )
+
+
 @app.errorhandler(401)
 def unauthorized(e):
     return render_template("errors/401.html"), 401

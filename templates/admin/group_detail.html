@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} - Admin - Heist{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>{{ group.name }}</h1>
+    <a href="{{ url_for('admin_groups') }}" class="btn btn-muted">Back to Groups</a>
+</div>
+
+<div class="section">
+    <h2>Information</h2>
+    <div class="card p-md">
+        <div class="field mb-sm">
+            <label>Name</label>
+            <div>{{ group.name }}</div>
+        </div>
+        <div class="field mb-sm">
+            <label>Default Currency</label>
+            <div>{{ group.default_currency }}</div>
+        </div>
+        <div class="field">
+            <label>Created</label>
+            <div>{{ group.created_at }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Members ({{ members|length }})</h2>
+    <div class="stack">
+        {% for member in members %}
+        <a href="{{ url_for('admin_user_detail', user_id=member.id) }}" class="card p-sm flex flex-between flex-center">
+            <span>{{ member.display_name or member.username or member.email }}</span>
+            {% if member.is_manager %}<span class="badge">Manager</span>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="section">
+    <h2>Balances</h2>
+    {% if balances %}
+    {% for currency, user_balances in balances.items() %}
+    <h3>{{ currency }}</h3>
+    <div class="stack-sm mb-md">
+        {% for user_id, amount in user_balances.items() %}
+        <div class="flex flex-between p-sm card">
+            <span>{{ members|selectattr('id', 'equalto', user_id)|map(attribute='display_name')|first or user_id[:8] }}</span>
+            <span class="{{ 'balance-positive' if amount > 0 else 'balance-negative' }}">{{ format_amount(amount, currency) }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="empty">All settled up</p>
+    {% endif %}
+</div>
+
+<div class="section">
+    <h2>Recent Expenses ({{ expenses|length }})</h2>
+    {% if expenses %}
+    <div class="stack">
+        {% for expense in expenses[:10] %}
+        <div class="card p-sm flex flex-between flex-center">
+            <div>
+                <strong>{{ expense.description or '(no description)' }}</strong>
+                <div class="text-sm text-muted">{{ expense.expense_date[:10] }}</div>
+            </div>
+            <span>{{ format_amount(expense.total_amount_cents, expense.currency) }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty">No expenses</p>
+    {% endif %}
+</div>
+
+<div class="section">
+    <h2>Recent Settlements ({{ settlements|length }})</h2>
+    {% if settlements %}
+    <div class="stack">
+        {% for settlement in settlements[:10] %}
+        <div class="card p-sm flex flex-between flex-center">
+            <div class="text-sm">
+                {{ settlement.paid_by[:8] }} → {{ settlement.paid_to[:8] }}
+                {% if settlement.note %}<span class="text-muted">{{ settlement.note }}</span>{% endif %}
+            </div>
+            <span>{{ format_amount(settlement.amount_cents, settlement.currency) }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty">No settlements</p>
+    {% endif %}
+</div>
+{% endblock %}

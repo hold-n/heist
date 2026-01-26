@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT UNIQUE,  -- from exe.dev header
     display_name TEXT,
     telegram TEXT,  -- for future notifications
+    is_admin BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
