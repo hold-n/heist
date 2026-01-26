@@ -57,8 +57,13 @@ def get_cached_rates() -> dict[str, float]:
         row = conn.execute("SELECT fetched_at FROM exchange_rates LIMIT 1").fetchone()
 
         if row:
-            fetched_at = datetime.fromisoformat(row["fetched_at"])
-            if datetime.now(timezone.utc) - fetched_at < timedelta(hours=CACHE_HOURS):
+            fetched_at_str = row["fetched_at"]
+            # Handle both timezone-aware and naive timestamps
+            # Strip timezone info and compare as naive UTC
+            clean_str = fetched_at_str.replace("+00:00", "").replace("Z", "")
+            fetched_at = datetime.fromisoformat(clean_str)
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            if now - fetched_at < timedelta(hours=CACHE_HOURS):
                 # Cache is fresh
                 rows = conn.execute(
                     "SELECT currency, rate_to_eur FROM exchange_rates"
