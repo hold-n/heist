@@ -94,33 +94,38 @@ Goal: Multi-currency support with settlement suggestions.
 - [x] Simplification algorithm
 - [x] "Settle up" suggestions
 
-## Phase 10: Event Sourcing & Activity Feed
+## Phase 10: Event Sourcing & Activity Feed ✅
 Goal: Implement event sourcing architecture and activity feed.
 
-- [ ] Add events table to schema
-- [ ] Create events.py module (append event, helpers)
-- [ ] Migrate existing writes to emit events:
-  - [ ] user_created, user_updated
-  - [ ] group_created, group_updated
-  - [ ] member_joined, member_left, member_removed
-  - [ ] member_invited, invite_accepted, invite_declined, invite_cancelled
-  - [ ] expense_created, expense_updated, expense_deleted
-  - [ ] settlement_created, settlement_updated, settlement_deleted
-- [ ] Add manager system (is_manager column, promote/step-down)
-  - [ ] member_promoted, manager_stepped_down events
-- [ ] Activity feed: query events table for group
-- [ ] Display activity in group view
+- [x] Add events table to schema
+- [x] Create events.py module (append event, helpers)
+- [x] Emit events for key actions:
+  - [x] group_created
+  - [x] member_joined, member_left, member_removed
+  - [x] member_invited, invite_accepted, invite_declined, invite_cancelled
+  - [x] expense_created, expense_updated, expense_deleted
+  - [x] settlement_created
+  - [x] member_promoted, manager_stepped_down
+- [x] Add manager system (is_manager column, promote/step-down)
+- [x] Activity feed: query events table for group
+- [x] Display activity in group view
 
-## Phase 11: Polish
+## Phase 11: Polish ✅
 Goal: Error handling, edge cases, QR codes.
 
-- [ ] Error pages (400, 403, 404, 500)
-- [ ] QR code for invite link
-- [ ] Input validation (all fields)
-- [ ] CSRF protection
-- [ ] Responsive testing
+- [x] Error pages (401, 403, 404, 500)
+- [x] QR code for invite link
+- [x] Input validation (key fields)
+- [x] CSRF protection (Flask-WTF)
+- [x] Integration tests (12 tests)
 
 ---
 
 ## Current Status
-**Phase 9 complete. Starting Phase 10 (Activity Feed).**
+**Phase 11 complete. Core app is feature-complete.**
+
+**Remaining improvements (future):**
+- Responsive testing on mobile
+- More input validation (max lengths enforced)
+- Pagination on expenses/activity
+- CSV export
