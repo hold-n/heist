@@ -15,7 +15,7 @@ Goal: App runs, authenticates users, shows empty groups list.
 - [x] Flask-Session (filesystem)
 - [x] Auto-create user from headers
 - [x] Base template with nav header
-- [x] Minimal CSS (Inter font, purple accent)
+- [x] Minimal CSS (Geist Sans font, purple accent)
 - [x] Groups list page (empty state)
 - [x] Gunicorn config
 - [x] systemd service
@@ -74,7 +74,7 @@ Goal: Users can record settlements.
 - [x] Settlement form
 - [x] Create settlement
 - [x] Settlements affect balances
-- [ ] Show in activity feed (Phase 10)
+- [x] Show in activity feed (Phase 10)
 
 ## Phase 8: Advanced Splits ✅
 Goal: All split types working.

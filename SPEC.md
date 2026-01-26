@@ -13,7 +13,7 @@ A web application for tracking shared expenses among groups of users. Users can 
 - **Linting**: ruff
 - **Type checking**: ty
 - **Database**: SQLite with raw SQL (no ORM)
-- **Architecture**: Hybrid event sourcing (events are source of truth, materialized tables for reads)
+- **Architecture**: Events for audit trail, materialized tables for state (not true event sourcing)
 - **Frontend**: HTMX (latest) + minimal CSS
 - **Auth**: exe.dev headers (`X-ExeDev-UserID`, `X-ExeDev-Email`)
 - **Sessions**: Server-side (filesystem-backed), cookie holds session ID only
@@ -84,7 +84,7 @@ Special exe.dev URLs:
 ### Auth & Users
 - [x] Read exe.dev headers on each request
 - [x] Auto-create user from email if not exists
-- [ ] Store user_id in session (currently lookups on each request)
+- [x] Store user_id in session (cached, skip DB on subsequent requests)
 - [x] Profile page (`/profile`)
 - [x] User can set/change username (unique)
 - [x] User can set display name
@@ -110,8 +110,8 @@ Special exe.dev URLs:
 ### Expenses
 - [x] Create expense form (separate page)
 - [x] Single payer mode (default): amount + paid by dropdown
-- [ ] "Split payment" toggle to expand multiple payers mode
-- [ ] Multiple payers: add/remove payers, individual amounts
+- [x] "Split payment" toggle to expand multiple payers mode
+- [x] Multiple payers: add/remove payers, individual amounts
 - [x] Currency input (defaults to group currency)
 - [x] Description input
 - [x] Date picker (default: today)
@@ -123,7 +123,7 @@ Special exe.dev URLs:
 - [x] Live preview of split
 - [x] Validation (percentages sum to 100, exact sums to total)
 - [x] Edit expense
-- [ ] Delete expense (two-press confirmation)
+- [x] Delete expense (two-press confirmation)
 - [x] Expense detail view
 
 ### Settlements
@@ -133,8 +133,8 @@ Special exe.dev URLs:
 - [x] Date picker
 - [x] Optional note
 - [ ] Show current exchange rate
-- [ ] Edit settlement
-- [ ] Delete settlement (two-press confirmation)
+- [x] Edit settlement
+- [x] Delete settlement (two-press confirmation)
 
 ### Balances
 - [x] Calculate per-currency balances
@@ -173,7 +173,7 @@ Special exe.dev URLs:
 - [x] Empty states with same UI structure
 - [x] Currency display: symbol + amount
 - [x] Date display: YYYY-MM-DD
-- [ ] Timezone conversion (UTC storage, client-side JS converts to/from local TZ)
+- [x] Timezone conversion (UTC storage, client-side JS converts to local on display)
 
 ---
 
