@@ -38,9 +38,28 @@
 <div class="section">
     <div class="flex flex-between flex-center mb-md">
         <h2 class="mb-0">Expenses</h2>
-        <a href="#" class="btn btn-primary">Add expense</a>
+        <a href="{{ url_for('new_expense', group_id=group.id) }}" class="btn btn-primary">Add expense</a>
     </div>
+    {% if expenses %}
+    <div class="stack">
+        {% for expense in expenses %}
+        <a href="{{ url_for('view_expense', expense_id=expense.id) }}" class="card card-link flex flex-between flex-center">
+            <div class="flex flex-col gap-xs">
+                <strong>{{ expense.description }}</strong>
+                <span class="text-sm muted">
+                    {% for payer in expense.payers %}
+                    {{ payer.display_name or payer.username or payer.email }}
+                    {% endfor %}
+                    paid • {{ expense.expense_date[:10] if expense.expense_date else 'No date' }}
+                </span>
+            </div>
+            <span class="font-semibold">{{ '%.2f' % (expense.total_amount_cents / 100) }} {{ '€' if expense.currency == 'EUR' else '£' if expense.currency == 'GBP' else '$' }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
     <p class="empty">No expenses yet</p>
+    {% endif %}
 </div>
 
 <div class="section">

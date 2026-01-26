@@ -315,3 +315,125 @@ def cancel_invite(invite_id):
             "DELETE FROM group_invites WHERE id = ? AND status = 'pending'",
             (invite_id,)
         )
+
+
+# Expense queries
+def create_expense(group_id, total_amount_cents, currency, description, expense_date, split_type, payers, splits, created_by):
+    """
+    Create an expense with payers and splits.
+    
+    payers: list of {user_id, amount_cents}
+    splits: list of {user_id, share_value, owed_amount_cents}
+    """
+    expense_id = generate_uuid()
+    with get_db() as conn:
+        conn.execute("""
+            INSERT INTO expenses (id, group_id, total_amount_cents, currency, description, expense_date, split_type, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (expense_id, group_id, total_amount_cents, currency, description, expense_date, split_type, created_by))
+        
+        for payer in payers:
+            conn.execute("""
+                INSERT INTO expense_payers (expense_id, user_id, amount_cents)
+                VALUES (?, ?, ?)
+            """, (expense_id, payer['user_id'], payer['amount_cents']))
+        
+        for split in splits:
+            conn.execute("""
+                INSERT INTO expense_splits (expense_id, user_id, share_value, owed_amount_cents)
+                VALUES (?, ?, ?, ?)
+            """, (expense_id, split['user_id'], split['share_value'], split['owed_amount_cents']))
+    
+    return get_expense_by_id(expense_id)
+
+
+def get_expense_by_id(expense_id):
+    """Get expense by ID with payers and splits."""
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM expenses WHERE id = ?", (expense_id,)).fetchone()
+        if not row:
+            return None
+        expense = dict(row)
+        
+        # Get payers
+        payers = conn.execute("""
+            SELECT ep.*, u.display_name, u.username, u.email
+            FROM expense_payers ep
+            JOIN users u ON ep.user_id = u.id
+            WHERE ep.expense_id = ?
+        """, (expense_id,)).fetchall()
+        expense['payers'] = [dict(p) for p in payers]
+        
+        # Get splits
+        splits = conn.execute("""
+            SELECT es.*, u.display_name, u.username, u.email
+            FROM expense_splits es
+            JOIN users u ON es.user_id = u.id
+            WHERE es.expense_id = ?
+        """, (expense_id,)).fetchall()
+        expense['splits'] = [dict(s) for s in splits]
+        
+        return expense
+
+
+def get_group_expenses(group_id):
+    """Get all expenses for a group, most recent first."""
+    with get_db() as conn:
+        rows = conn.execute("""
+            SELECT e.*, u.display_name as created_by_name, u.username as created_by_username
+            FROM expenses e
+            JOIN users u ON e.created_by = u.id
+            WHERE e.group_id = ?
+            ORDER BY e.expense_date DESC, e.created_at DESC
+        """, (group_id,)).fetchall()
+        
+        expenses = []
+        for row in rows:
+            expense = dict(row)
+            # Get payers summary
+            payers = conn.execute("""
+                SELECT ep.*, u.display_name, u.username, u.email
+                FROM expense_payers ep
+                JOIN users u ON ep.user_id = u.id
+                WHERE ep.expense_id = ?
+            """, (expense['id'],)).fetchall()
+            expense['payers'] = [dict(p) for p in payers]
+            expenses.append(expense)
+        
+        return expenses
+
+
+def update_expense(expense_id, total_amount_cents, currency, description, expense_date, split_type, payers, splits, updated_by):
+    """Update an expense."""
+    with get_db() as conn:
+        conn.execute("""
+            UPDATE expenses 
+            SET total_amount_cents = ?, currency = ?, description = ?, expense_date = ?, 
+                split_type = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ?
+            WHERE id = ?
+        """, (total_amount_cents, currency, description, expense_date, split_type, updated_by, expense_id))
+        
+        # Delete old payers and splits
+        conn.execute("DELETE FROM expense_payers WHERE expense_id = ?", (expense_id,))
+        conn.execute("DELETE FROM expense_splits WHERE expense_id = ?", (expense_id,))
+        
+        # Insert new ones
+        for payer in payers:
+            conn.execute("""
+                INSERT INTO expense_payers (expense_id, user_id, amount_cents)
+                VALUES (?, ?, ?)
+            """, (expense_id, payer['user_id'], payer['amount_cents']))
+        
+        for split in splits:
+            conn.execute("""
+                INSERT INTO expense_splits (expense_id, user_id, share_value, owed_amount_cents)
+                VALUES (?, ?, ?, ?)
+            """, (expense_id, split['user_id'], split['share_value'], split['owed_amount_cents']))
+    
+    return get_expense_by_id(expense_id)
+
+
+def delete_expense(expense_id):
+    """Delete an expense (cascades to payers and splits)."""
+    with get_db() as conn:
+        conn.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))

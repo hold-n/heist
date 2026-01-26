@@ -125,9 +125,10 @@ def view_group(group_id):
         abort(403)
     
     members = db.get_group_members(group_id)
+    expenses = db.get_group_expenses(group_id)
     is_creator = group["created_by"] == g.user["id"]
     
-    return render_template("group.html", group=group, members=members, is_creator=is_creator)
+    return render_template("group.html", group=group, members=members, expenses=expenses, is_creator=is_creator)
 
 
 # Group settings
@@ -301,6 +302,199 @@ def cancel_invite(invite_id):
     
     db.cancel_invite(invite_id)
     return redirect(url_for("group_settings", group_id=invite["group_id"]))
+
+
+# Expenses
+@app.route("/groups/<group_id>/expenses/new", methods=["GET", "POST"])
+def new_expense(group_id):
+    """Create new expense form."""
+    group = db.get_group_by_id(group_id)
+    if not group:
+        abort(404)
+    if not db.is_group_member(group_id, g.user["id"]):
+        abort(403)
+    
+    members = db.get_group_members(group_id)
+    error = None
+    
+    if request.method == "POST":
+        description = request.form.get("description", "").strip()
+        amount_str = request.form.get("amount", "").strip()
+        currency = request.form.get("currency", group["default_currency"])
+        expense_date = request.form.get("expense_date", "")
+        paid_by = request.form.get("paid_by", g.user["id"])
+        participant_ids = request.form.getlist("participants")
+        
+        # Validation
+        if not description:
+            error = "Description is required"
+        elif len(description) > 500:
+            error = "Description must be 500 characters or less"
+        elif not amount_str:
+            error = "Amount is required"
+        elif currency not in ("EUR", "GBP", "USD"):
+            error = "Invalid currency"
+        elif not participant_ids:
+            error = "Select at least one participant"
+        else:
+            try:
+                amount = float(amount_str)
+                if amount <= 0:
+                    error = "Amount must be positive"
+                elif amount > 999999999.99:
+                    error = "Amount too large"
+                else:
+                    amount_cents = int(round(amount * 100))
+            except ValueError:
+                error = "Invalid amount"
+        
+        if not error:
+            # Calculate equal split
+            num_participants = len(participant_ids)
+            base_share = amount_cents // num_participants
+            remainder = amount_cents % num_participants
+            
+            splits = []
+            for i, uid in enumerate(participant_ids):
+                # Distribute remainder cents to first participants
+                owed = base_share + (1 if i < remainder else 0)
+                splits.append({
+                    'user_id': uid,
+                    'share_value': 1,  # equal share = 1
+                    'owed_amount_cents': owed
+                })
+            
+            payers = [{'user_id': paid_by, 'amount_cents': amount_cents}]
+            
+            expense = db.create_expense(
+                group_id=group_id,
+                total_amount_cents=amount_cents,
+                currency=currency,
+                description=description,
+                expense_date=expense_date or None,
+                split_type='equal',
+                payers=payers,
+                splits=splits,
+                created_by=g.user["id"]
+            )
+            return redirect(url_for("view_group", group_id=group_id))
+    
+    return render_template("expense_form.html", 
+                          group=group, 
+                          members=members, 
+                          expense=None,
+                          error=error)
+
+
+@app.route("/expenses/<expense_id>")
+def view_expense(expense_id):
+    """View expense detail."""
+    expense = db.get_expense_by_id(expense_id)
+    if not expense:
+        abort(404)
+    
+    if not db.is_group_member(expense["group_id"], g.user["id"]):
+        abort(403)
+    
+    group = db.get_group_by_id(expense["group_id"])
+    return render_template("expense.html", expense=expense, group=group)
+
+
+@app.route("/expenses/<expense_id>/edit", methods=["GET", "POST"])
+def edit_expense(expense_id):
+    """Edit expense form."""
+    expense = db.get_expense_by_id(expense_id)
+    if not expense:
+        abort(404)
+    
+    group = db.get_group_by_id(expense["group_id"])
+    if not db.is_group_member(group["id"], g.user["id"]):
+        abort(403)
+    
+    members = db.get_group_members(group["id"])
+    error = None
+    
+    if request.method == "POST":
+        description = request.form.get("description", "").strip()
+        amount_str = request.form.get("amount", "").strip()
+        currency = request.form.get("currency", group["default_currency"])
+        expense_date = request.form.get("expense_date", "")
+        paid_by = request.form.get("paid_by", g.user["id"])
+        participant_ids = request.form.getlist("participants")
+        
+        # Validation
+        if not description:
+            error = "Description is required"
+        elif len(description) > 500:
+            error = "Description must be 500 characters or less"
+        elif not amount_str:
+            error = "Amount is required"
+        elif currency not in ("EUR", "GBP", "USD"):
+            error = "Invalid currency"
+        elif not participant_ids:
+            error = "Select at least one participant"
+        else:
+            try:
+                amount = float(amount_str)
+                if amount <= 0:
+                    error = "Amount must be positive"
+                elif amount > 999999999.99:
+                    error = "Amount too large"
+                else:
+                    amount_cents = int(round(amount * 100))
+            except ValueError:
+                error = "Invalid amount"
+        
+        if not error:
+            # Calculate equal split
+            num_participants = len(participant_ids)
+            base_share = amount_cents // num_participants
+            remainder = amount_cents % num_participants
+            
+            splits = []
+            for i, uid in enumerate(participant_ids):
+                owed = base_share + (1 if i < remainder else 0)
+                splits.append({
+                    'user_id': uid,
+                    'share_value': 1,
+                    'owed_amount_cents': owed
+                })
+            
+            payers = [{'user_id': paid_by, 'amount_cents': amount_cents}]
+            
+            db.update_expense(
+                expense_id=expense_id,
+                total_amount_cents=amount_cents,
+                currency=currency,
+                description=description,
+                expense_date=expense_date or None,
+                split_type='equal',
+                payers=payers,
+                splits=splits,
+                updated_by=g.user["id"]
+            )
+            return redirect(url_for("view_expense", expense_id=expense_id))
+    
+    return render_template("expense_form.html", 
+                          group=group, 
+                          members=members, 
+                          expense=expense,
+                          error=error)
+
+
+@app.route("/expenses/<expense_id>/delete", methods=["POST"])
+def delete_expense(expense_id):
+    """Delete expense."""
+    expense = db.get_expense_by_id(expense_id)
+    if not expense:
+        abort(404)
+    
+    if not db.is_group_member(expense["group_id"], g.user["id"]):
+        abort(403)
+    
+    group_id = expense["group_id"]
+    db.delete_expense(expense_id)
+    return redirect(url_for("view_group", group_id=group_id))
 
 
 @app.errorhandler(401)

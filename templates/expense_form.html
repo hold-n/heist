@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if expense else 'Add' }} Expense - {{ group.name }} - Heist{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>{{ 'Edit' if expense else 'Add' }} Expense</h1>
+    <a href="{{ url_for('view_group', group_id=group.id) }}" class="btn btn-muted">Cancel</a>
+</div>
+
+{% if error %}
+<div class="alert alert-error">{{ error }}</div>
+{% endif %}
+
+<form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    
+    <div class="field">
+        <label for="description">Description</label>
+        <input type="text" id="description" name="description" 
+               value="{{ expense.description if expense else '' }}"
+               placeholder="What was this expense for?"
+               maxlength="500" required autofocus>
+    </div>
+    
+    <div class="row gap-md">
+        <div class="field flex-1">
+            <label for="amount">Amount</label>
+            <input type="number" id="amount" name="amount" 
+                   value="{{ '%.2f' % (expense.total_amount_cents / 100) if expense else '' }}"
+                   placeholder="0.00"
+                   step="0.01" min="0.01" required>
+        </div>
+        
+        <div class="field">
+            <label for="currency">Currency</label>
+            <select id="currency" name="currency" style="width: 100px;">
+                <option value="EUR" {{ 'selected' if (expense.currency if expense else group.default_currency) == 'EUR' }}>€ EUR</option>
+                <option value="GBP" {{ 'selected' if (expense.currency if expense else group.default_currency) == 'GBP' }}>£ GBP</option>
+                <option value="USD" {{ 'selected' if (expense.currency if expense else group.default_currency) == 'USD' }}>$ USD</option>
+            </select>
+        </div>
+    </div>
+    
+    <div class="field">
+        <label for="expense_date">Date</label>
+        <input type="datetime-local" id="expense_date" name="expense_date"
+               value="{{ expense.expense_date[:16] if expense and expense.expense_date else '' }}">
+        <span class="field-hint">Leave empty for now</span>
+    </div>
+    
+    <div class="field">
+        <label for="paid_by">Paid by</label>
+        <select id="paid_by" name="paid_by">
+            {% set current_payer = expense.payers[0].user_id if expense and expense.payers else current_user.id %}
+            {% for member in members %}
+            <option value="{{ member.id }}" {{ 'selected' if member.id == current_payer }}>
+                {{ member.display_name or member.username or member.email }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <div class="field">
+        <label>Split equally between</label>
+        <div class="stack">
+            {% set participant_ids = expense.splits | map(attribute='user_id') | list if expense else members | map(attribute='id') | list %}
+            {% for member in members %}
+            <label class="flex flex-center gap-sm">
+                <input type="checkbox" name="participants" value="{{ member.id }}"
+                       {{ 'checked' if member.id in participant_ids }}>
+                {{ member.display_name or member.username or member.email }}
+            </label>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <div class="row">
+        <button type="submit" class="btn btn-primary">{{ 'Save changes' if expense else 'Add expense' }}</button>
+        {% if expense %}
+        <button type="button" class="btn btn-muted" id="delete-btn" 
+                onclick="confirmDelete()">Delete</button>
+        {% endif %}
+    </div>
+</form>
+
+{% if expense %}
+<form id="delete-form" method="POST" action="{{ url_for('delete_expense', expense_id=expense.id) }}" style="display:none;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+</form>
+<script>
+let deleteConfirmed = false;
+function confirmDelete() {
+    const btn = document.getElementById('delete-btn');
+    if (!deleteConfirmed) {
+        btn.textContent = 'Confirm delete';
+        btn.style.background = '#991B1B';
+        btn.style.color = 'white';
+        deleteConfirmed = true;
+    } else {
+        document.getElementById('delete-form').submit();
+    }
+}
+</script>
+{% endif %}
+{% endblock %}

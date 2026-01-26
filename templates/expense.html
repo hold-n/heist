@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ expense.description }} - Heist{% endblock %}
+{% block content %}
+<div class="page-title">
+    <h1>Expense</h1>
+    <div class="row">
+        <a href="{{ url_for('edit_expense', expense_id=expense.id) }}" class="btn btn-primary">Edit</a>
+        <a href="{{ url_for('view_group', group_id=group.id) }}" class="btn btn-muted">Back to group</a>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Details</h2>
+    <div class="stack gap-md">
+        <div>
+            <div class="text-sm muted">Description</div>
+            <div class="text-lg">{{ expense.description }}</div>
+        </div>
+        <div>
+            <div class="text-sm muted">Amount</div>
+            <div class="text-lg font-semibold">{{ '%.2f' % (expense.total_amount_cents / 100) }} {{ '€' if expense.currency == 'EUR' else '£' if expense.currency == 'GBP' else '$' }}</div>
+        </div>
+        <div>
+            <div class="text-sm muted">Date</div>
+            <div>{{ expense.expense_date or 'Not set' }}</div>
+        </div>
+        <div>
+            <div class="text-sm muted">Paid by</div>
+            <div>
+                {% for payer in expense.payers %}
+                {{ payer.display_name or payer.username or payer.email }}
+                ({{ '%.2f' % (payer.amount_cents / 100) }} {{ '€' if expense.currency == 'EUR' else '£' if expense.currency == 'GBP' else '$' }})
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Split</h2>
+    <div class="stack">
+        {% for split in expense.splits %}
+        <div class="card flex flex-between flex-center">
+            <span>{{ split.display_name or split.username or split.email }}</span>
+            <span class="font-semibold">{{ '%.2f' % (split.owed_amount_cents / 100) }} {{ '€' if expense.currency == 'EUR' else '£' if expense.currency == 'GBP' else '$' }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

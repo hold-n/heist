@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS expenses (
     total_amount_cents INTEGER NOT NULL,  -- sum of all payer contributions
     currency TEXT NOT NULL DEFAULT 'EUR',
     description TEXT,
-    expense_date TIMESTAMP NOT NULL,  -- UTC
+    expense_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,  -- UTC
     split_type TEXT NOT NULL, -- 'equal', 'percentage', 'shares', 'exact'
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     created_by TEXT REFERENCES users(id),

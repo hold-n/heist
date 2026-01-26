@@ -38,18 +38,18 @@ Goal: Users can create groups and view them.
 - [x] Groups list shows user's groups
 - [x] Membership check middleware
 
-## Phase 4: Group Membership
+## Phase 4: Group Membership ✅
 Goal: Users can join/leave groups, creator can manage members.
 
-- [ ] Group settings page (creator only)
-- [ ] Generate invite link
-- [ ] Join via invite link (`/invite/<token>`)
-- [ ] Leave group (if balance zero)
-- [ ] Invite by username/email
-- [ ] Accept/decline invites
-- [ ] Pending invites on groups list
-- [ ] Remove member (creator, if balance zero)
-- [ ] Cancel pending invite
+- [x] Group settings page (creator only)
+- [x] Generate invite link
+- [x] Join via invite link (`/invite/<token>`)
+- [x] Leave group (if balance zero)
+- [x] Invite by username/email
+- [x] Accept/decline invites
+- [x] Pending invites on groups list
+- [x] Remove member (creator, if balance zero)
+- [x] Cancel pending invite
 
 ## Phase 5: Expenses (Equal Split)
 Goal: Users can add expenses with equal split.
@@ -113,4 +113,4 @@ Goal: Error handling, edge cases, QR codes.
 ---
 
 ## Current Status
-**Phase 3 complete. Starting Phase 4.**
+**Phase 4 complete. Starting Phase 5 (Expenses).**
