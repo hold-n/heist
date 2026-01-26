@@ -47,10 +47,13 @@
                    value="{{ expense.expense_date[:16] if expense and expense.expense_date else '' }}">
         </div>
         
-        <div class="field mb-0">
-            <label for="paid_by">Paid by</label>
+        <div class="field mb-0" id="single-payer-section">
+            <div class="flex flex-between flex-center mb-sm">
+                <label for="paid_by" class="mb-0">Paid by</label>
+                <button type="button" class="btn-link text-sm" id="split-payment-toggle">Split payment</button>
+            </div>
             <select id="paid_by" name="paid_by">
-                {% set current_payer = expense.payers[0].user_id if expense and expense.payers else current_user.id %}
+                {% set current_payer = expense.payers[0].user_id if expense and expense.payers and expense.payers|length == 1 else current_user.id %}
                 {% for member in members %}
                 <option value="{{ member.id }}" {{ 'selected' if member.id == current_payer }}>
                     {{ member.display_name or member.username or member.email }}
@@ -58,6 +61,49 @@
                 {% endfor %}
             </select>
         </div>
+        
+        <div class="field mb-0" id="multi-payer-section" style="display: none;">
+            <div class="flex flex-between flex-center mb-sm">
+                <label class="mb-0">Paid by (split payment)</label>
+                <button type="button" class="btn-link text-sm" id="single-payer-toggle">Single payer</button>
+            </div>
+            <table class="payers-table">
+                <thead>
+                    <tr>
+                        <th style="width: 30px;"></th>
+                        <th>Payer</th>
+                        <th style="width: 120px; text-align: right;">Paid</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set payer_amounts = {} %}
+                    {% if expense and expense.payers %}
+                        {% for p in expense.payers %}
+                            {% set _ = payer_amounts.update({p.user_id: p.amount_cents}) %}
+                        {% endfor %}
+                    {% endif %}
+                    {% for member in members %}
+                    <tr class="payer-row" data-user-id="{{ member.id }}">
+                        <td>
+                            <input type="checkbox" class="payer-checkbox" 
+                                   name="payers" value="{{ member.id }}"
+                                   {{ 'checked' if member.id in payer_amounts }}>
+                        </td>
+                        <td>{{ member.display_name or member.username or member.email }}</td>
+                        <td style="text-align: right;">
+                            <input type="number" class="payer-amount" 
+                                   name="payer_amount_{{ member.id }}"
+                                   value="{{ '%.2f' % (payer_amounts.get(member.id, 0) / 100) if member.id in payer_amounts else '' }}"
+                                   placeholder="0.00" step="0.01" min="0"
+                                   style="width: 100px; text-align: right;">
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <div id="payer-summary" class="mt-sm muted text-sm"></div>
+        </div>
+        <input type="hidden" name="multi_payer" id="multi_payer" value="{{ 'true' if expense and expense.payers and expense.payers|length > 1 else 'false' }}">
     </div>
     
     <div class="card p-lg mb-lg">
@@ -180,6 +226,34 @@
 }
 .owed-amount {
     font-family: monospace;
+}
+.btn-link {
+    background: none;
+    border: none;
+    color: var(--c-accent);
+    cursor: pointer;
+    font-family: inherit;
+    padding: 0;
+}
+.btn-link:hover {
+    text-decoration: underline;
+}
+.payers-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.payers-table th, .payers-table td {
+    padding: var(--s-sm);
+    text-align: left;
+}
+.payers-table th {
+    font-weight: 500;
+    color: var(--c-muted);
+    font-size: var(--text-sm);
+    border-bottom: 1px solid var(--c-border);
+}
+.payers-table tr:not(:last-child) td {
+    border-bottom: 1px solid var(--c-border);
 }
 </style>
 
@@ -378,13 +452,75 @@ function confirmDelete() {
     }
 }
 
+// Multi-payer toggle
+function setMultiPayerMode(enabled) {
+    const singleSection = document.getElementById('single-payer-section');
+    const multiSection = document.getElementById('multi-payer-section');
+    const multiPayerInput = document.getElementById('multi_payer');
+    
+    if (enabled) {
+        singleSection.style.display = 'none';
+        multiSection.style.display = 'block';
+        multiPayerInput.value = 'true';
+        updatePayerSummary();
+    } else {
+        singleSection.style.display = 'block';
+        multiSection.style.display = 'none';
+        multiPayerInput.value = 'false';
+    }
+}
+
+function updatePayerSummary() {
+    const amount = getAmount();
+    const amountCents = Math.round(amount * 100);
+    const currency = getCurrency();
+    const symbol = currencySymbols[currency];
+    
+    let totalPaid = 0;
+    document.querySelectorAll('.payer-row').forEach(row => {
+        const checkbox = row.querySelector('.payer-checkbox');
+        const amountInput = row.querySelector('.payer-amount');
+        if (checkbox.checked && amountInput.value) {
+            totalPaid += Math.round(parseFloat(amountInput.value) * 100);
+        }
+    });
+    
+    const summary = document.getElementById('payer-summary');
+    if (amountCents === 0) {
+        summary.textContent = '';
+    } else if (totalPaid === amountCents) {
+        summary.textContent = `✓ Total paid: ${symbol}${(totalPaid/100).toFixed(2)}`;
+        summary.style.color = '';
+    } else {
+        const diff = (amountCents - totalPaid) / 100;
+        summary.textContent = `⚠️ Total paid: ${symbol}${(totalPaid/100).toFixed(2)} (${diff > 0 ? 'need ' + symbol : 'over by ' + symbol}${Math.abs(diff).toFixed(2)})`;
+        summary.style.color = 'var(--c-negative)';
+    }
+}
+
+document.getElementById('split-payment-toggle').addEventListener('click', () => setMultiPayerMode(true));
+document.getElementById('single-payer-toggle').addEventListener('click', () => setMultiPayerMode(false));
+
+document.querySelectorAll('.payer-checkbox').forEach(cb => {
+    cb.addEventListener('change', updatePayerSummary);
+});
+document.querySelectorAll('.payer-amount').forEach(inp => {
+    inp.addEventListener('input', updatePayerSummary);
+});
+document.getElementById('amount').addEventListener('input', updatePayerSummary);
+document.getElementById('currency').addEventListener('change', updatePayerSummary);
+
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
-    // Set default date
     if (!document.getElementById('expense_date').value) {
         document.getElementById('expense_date').value = new Date().toISOString().slice(0, 16);
     }
     updateInputVisibility();
+    
+    // Check if we should start in multi-payer mode
+    if (document.getElementById('multi_payer').value === 'true') {
+        setMultiPayerMode(true);
+    }
 });
 </script>
 {% endblock %}

@@ -638,7 +638,9 @@ def new_expense(group_id):
         amount_str = request.form.get("amount", "").strip()
         currency = request.form.get("currency", group["default_currency"])
         expense_date = request.form.get("expense_date", "")
+        multi_payer = request.form.get("multi_payer") == "true"
         paid_by = request.form.get("paid_by", g.user["id"])
+        payer_ids = request.form.getlist("payers") if multi_payer else [paid_by]
         participant_ids = request.form.getlist("participants")
         split_type = request.form.get("split_type", "equal")
 
@@ -654,6 +656,8 @@ def new_expense(group_id):
             error = "Select at least one participant"
         elif split_type not in ("equal", "percentage", "shares", "exact"):
             error = "Invalid split type"
+        elif multi_payer and not payer_ids:
+            error = "Select at least one payer"
         else:
             try:
                 amount = float(amount_str)
@@ -666,14 +670,32 @@ def new_expense(group_id):
             except ValueError:
                 error = "Invalid amount"
 
+        payers = []
+        if not error and multi_payer:
+            total_paid = 0
+            for payer_id in payer_ids:
+                payer_amount_str = request.form.get(f"payer_amount_{payer_id}", "0")
+                try:
+                    payer_amount = float(payer_amount_str)
+                    payer_amount_cents = round(payer_amount * 100)
+                    if payer_amount_cents > 0:
+                        payers.append({"user_id": payer_id, "amount_cents": payer_amount_cents})
+                        total_paid += payer_amount_cents
+                except ValueError:
+                    pass
+            if not payers:
+                error = "Enter at least one payer amount"
+            elif total_paid != amount_cents:
+                error = f"Payer amounts ({total_paid / 100:.2f}) must equal total ({amount_cents / 100:.2f})"
+        elif not error:
+            payers = [{"user_id": paid_by, "amount_cents": amount_cents}]
+
         if not error:
             splits, error = calculate_splits(
                 split_type, amount_cents, participant_ids, request.form, members
             )
 
         if not error:
-            payers = [{"user_id": paid_by, "amount_cents": amount_cents}]
-
             new_expense = db.create_expense(
                 group_id=group_id,
                 total_amount_cents=amount_cents,
@@ -748,7 +770,9 @@ def edit_expense(expense_id):
         amount_str = request.form.get("amount", "").strip()
         currency = request.form.get("currency", group["default_currency"])
         expense_date = request.form.get("expense_date", "")
+        multi_payer = request.form.get("multi_payer") == "true"
         paid_by = request.form.get("paid_by", g.user["id"])
+        payer_ids = request.form.getlist("payers") if multi_payer else [paid_by]
         participant_ids = request.form.getlist("participants")
         split_type = request.form.get("split_type", "equal")
 
@@ -764,6 +788,8 @@ def edit_expense(expense_id):
             error = "Select at least one participant"
         elif split_type not in ("equal", "percentage", "shares", "exact"):
             error = "Invalid split type"
+        elif multi_payer and not payer_ids:
+            error = "Select at least one payer"
         else:
             try:
                 amount = float(amount_str)
@@ -776,14 +802,32 @@ def edit_expense(expense_id):
             except ValueError:
                 error = "Invalid amount"
 
+        payers = []
+        if not error and multi_payer:
+            total_paid = 0
+            for payer_id in payer_ids:
+                payer_amount_str = request.form.get(f"payer_amount_{payer_id}", "0")
+                try:
+                    payer_amount = float(payer_amount_str)
+                    payer_amount_cents = round(payer_amount * 100)
+                    if payer_amount_cents > 0:
+                        payers.append({"user_id": payer_id, "amount_cents": payer_amount_cents})
+                        total_paid += payer_amount_cents
+                except ValueError:
+                    pass
+            if not payers:
+                error = "Enter at least one payer amount"
+            elif total_paid != amount_cents:
+                error = f"Payer amounts ({total_paid / 100:.2f}) must equal total ({amount_cents / 100:.2f})"
+        elif not error:
+            payers = [{"user_id": paid_by, "amount_cents": amount_cents}]
+
         if not error:
             splits, error = calculate_splits(
                 split_type, amount_cents, participant_ids, request.form, members
             )
 
         if not error:
-            payers = [{"user_id": paid_by, "amount_cents": amount_cents}]
-
             db.update_expense(
                 expense_id=expense_id,
                 total_amount_cents=amount_cents,
