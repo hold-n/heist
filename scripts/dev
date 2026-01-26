@@ -1,10 +1,32 @@
 #!/bin/bash
 # Start development server with auto-reload
+# Use --proxy to also start a mock auth proxy on port 3000
 set -e
 cd "$(dirname "$0")/.."
 
 # Initialize DB if needed
-uv run python -c "from db import init_db; init_db()"
+uv run python -c "from db import init_db; init_db()" 2>/dev/null
 
-# Start gunicorn with reload
-exec uv run gunicorn -c gunicorn.conf.py app:app --reload
+if [[ "$1" == "--proxy" ]]; then
+    EMAIL="${2:-dev@example.com}"
+    
+    # Create user and make admin
+    curl -s "http://localhost:8000/" -H "X-ExeDev-Email: $EMAIL" > /dev/null 2>&1 || true
+    sqlite3 heist.db "UPDATE users SET is_admin = TRUE WHERE email = '$EMAIL'" 2>/dev/null || true
+    
+    echo "Starting dev proxy on port 3000 -> 8000"
+    echo "Mock user: $EMAIL (admin)"
+    echo "Access at: http://localhost:3000"
+    echo ""
+    exec mitmdump \
+      --mode reverse:http://localhost:8000 \
+      --listen-port 3000 \
+      --set modify_headers="/~q/X-Exedev-Email/$EMAIL" \
+      --set modify_headers="/~q/X-Exedev-Userid/dev123" \
+      --quiet
+else
+    echo "Starting dev server on port 8000"
+    echo "Use './scripts/dev --proxy' to add mock auth on port 3000"
+    echo ""
+    exec uv run gunicorn -c gunicorn.conf.py app:app --reload
+fi
