@@ -101,8 +101,9 @@ Special exe.dev URLs:
 
 ### Expenses
 - [ ] Create expense form (separate page)
-- [ ] Payer selection (default: current user)
-- [ ] Amount + currency input
+- [ ] Multiple payers with individual amounts
+- [ ] Add/remove payer UI
+- [ ] Currency input (defaults to group currency)
 - [ ] Description input
 - [ ] Date picker (default: today)
 - [ ] Participant checkboxes (default: all)
@@ -190,8 +191,8 @@ Special exe.dev URLs:
 - Creator can remove members if their balance is zero
 
 ### Expenses
-- **Payer**: Who paid the money (must be group member)
-- **Amount**: Positive decimal amount
+- **Payers**: One or more people who paid (must be group members), each with their own amount
+- **Total amount**: Sum of all payer contributions (positive)
 - **Currency**: EUR (default), GBP, USD
 - **Description**: What the expense was for
 - **Date**: When the expense occurred
@@ -203,6 +204,21 @@ Special exe.dev URLs:
   - Exact amounts: Specify exact amount per participant (must sum to total)
 - Anyone in the group can create/edit/delete expenses
 - Editing/deleting recalculates all balances
+
+**Example: Poker night**
+```
+Expense: "Poker night" - €160 total
+Paid by: Alice €20, Bob €20, Carol €20, Dave €20, Eve €20, Frank €40
+Split (percentage): Alice 50%, Bob 30%, Carol 20%
+
+Result:
+- Alice: paid €20, owes €80 → owed €60 by others
+- Bob: paid €20, owes €48 → owed €28 by others  
+- Carol: paid €20, owes €32 → owed €12 by others
+- Dave: paid €20, owes €0 → owes €20
+- Eve: paid €20, owes €0 → owes €20
+- Frank: paid €40, owes €0 → owes €40
+```
 
 ### Settlements
 - Record of one user paying another to settle debt
@@ -292,10 +308,13 @@ Single scrollable page with sections:
 ### 6. Expense Form (`/groups/<id>/expenses/new`, `/expenses/<id>/edit`)
 Separate page (no modals):
 - Description input
-- Amount input
 - Currency dropdown (defaults to group's default currency)
 - Date/time picker (defaults to now)
-- Paid by dropdown (defaults to current user)
+- **Paid by section**:
+  - List of payers with amount input for each
+  - "Add payer" button to add more
+  - Default: current user with empty amount
+  - Total shown (sum of all payer amounts)
 - Split type tabs: Equal | Percentage | Shares | Exact
 - Participant checkboxes (all checked by default)
 - Per split type:
@@ -436,8 +455,7 @@ CREATE TABLE group_invites (
 CREATE TABLE expenses (
     id TEXT PRIMARY KEY,  -- UUID
     group_id TEXT REFERENCES groups(id),
-    paid_by TEXT REFERENCES users(id),
-    amount_cents INTEGER NOT NULL,  -- stored as cents to avoid floating point
+    total_amount_cents INTEGER NOT NULL,  -- sum of all payer contributions
     currency TEXT NOT NULL DEFAULT 'EUR',
     description TEXT,
     expense_date TIMESTAMP NOT NULL,  -- UTC, includes time
@@ -446,6 +464,14 @@ CREATE TABLE expenses (
     created_by TEXT REFERENCES users(id),
     updated_at TIMESTAMP,
     updated_by TEXT REFERENCES users(id)
+);
+
+-- Expense payers (who paid and how much)
+CREATE TABLE expense_payers (
+    expense_id TEXT REFERENCES expenses(id) ON DELETE CASCADE,
+    user_id TEXT REFERENCES users(id),
+    amount_cents INTEGER NOT NULL,  -- how much this person paid
+    PRIMARY KEY (expense_id, user_id)
 );
 
 -- Expense participants and their share
@@ -538,11 +564,23 @@ GET /api/exchange-rates         → Current cached rates
 ### Per-Currency Balance Calculation
 For each currency in a group:
 1. For each expense in that currency:
-   - Payer is owed `(total - their_share)` by others
-   - Each participant owes their `owed_amount` to payer
+   - Each payer is owed `(their_contribution - their_share)` if positive
+   - Each payer owes `(their_share - their_contribution)` if negative
+   - Non-payer participants owe their full share to the payers (distributed proportionally)
 2. For each settlement in that currency:
    - Reduce debt from `paid_by` to `paid_to` by amount
 3. Result: directed graph of debts per currency
+
+**Detailed calculation:**
+```
+For each participant:
+  net = amount_paid - amount_owed
+  if net > 0: they are owed money (creditor)
+  if net < 0: they owe money (debtor)
+
+Debt assignment:
+  Debtors owe creditors proportionally to creditor's net position
+```
 
 ### Simplification Algorithm (for display/settlement suggestions)
 1. Convert all per-currency debts to EUR using current exchange rates
