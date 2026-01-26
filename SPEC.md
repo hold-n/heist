@@ -13,6 +13,7 @@ A web application for tracking shared expenses among groups of users. Users can 
 - **Linting**: ruff
 - **Type checking**: ty
 - **Database**: SQLite with raw SQL (no ORM)
+- **Architecture**: Hybrid event sourcing (events are source of truth, materialized tables for reads)
 - **Frontend**: HTMX (latest) + minimal CSS
 - **Auth**: exe.dev headers (`X-ExeDev-UserID`, `X-ExeDev-Email`)
 - **Sessions**: Server-side (filesystem-backed), cookie holds session ID only
@@ -68,8 +69,9 @@ Special exe.dev URLs:
 
 ### Setup
 - [ ] Project structure, pyproject.toml (uv)
-- [ ] Database schema (schema.sql) with PRAGMA foreign_keys = ON
+- [ ] Database schema (schema.sql) with events table + materialized tables
 - [ ] Database connection helper (db.py)
+- [ ] Event store helpers (append event, update materialized tables)
 - [ ] Flask app with middleware for auth (app.py)
 - [ ] Server-side sessions (Flask-Session, filesystem, no expiry)
 - [ ] Gunicorn config
@@ -142,14 +144,7 @@ Special exe.dev URLs:
 - [ ] API endpoint for current rates
 
 ### Activity Feed
-- [ ] Log expense created
-- [ ] Log expense updated
-- [ ] Log expense deleted
-- [ ] Log settlement created
-- [ ] Log member joined
-- [ ] Log member left
-- [ ] Log member removed
-- [ ] Display activity feed in group view
+- [ ] Display activity feed in group view (query events table)
 
 ### UI/UX
 - [ ] Responsive layout (mobile + desktop)
@@ -418,6 +413,28 @@ Separate page:
 -- Enable foreign key enforcement (must be done on each connection)
 PRAGMA foreign_keys = ON;
 
+-- EVENT LOG (source of truth)
+CREATE TABLE events (
+    id INTEGER PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    aggregate_type TEXT NOT NULL,  -- 'user', 'group'
+    aggregate_id TEXT NOT NULL,    -- user_id or group_id
+    payload TEXT NOT NULL,         -- JSON with full event data
+    actor_id TEXT,                 -- user who triggered the event (null for system events)
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_events_aggregate ON events(aggregate_type, aggregate_id);
+CREATE INDEX idx_events_type ON events(event_type);
+
+-- Event types:
+-- user_created, user_updated
+-- group_created, group_updated
+-- member_joined, member_left, member_removed, member_invited, invite_accepted, invite_declined, invite_cancelled
+-- expense_created, expense_updated, expense_deleted
+-- settlement_created
+
+-- MATERIALIZED TABLES (derived from events, for fast reads)
+
 -- Users (our own entity, currently auto-created from exe.dev headers)
 CREATE TABLE users (
     id TEXT PRIMARY KEY,  -- UUID
@@ -503,19 +520,8 @@ CREATE TABLE settlements (
     created_by TEXT REFERENCES users(id)
 );
 
--- Activity log
-CREATE TABLE activity_log (
-    id INTEGER PRIMARY KEY,
-    group_id TEXT REFERENCES groups(id),
-    user_id TEXT REFERENCES users(id), -- who performed the action
-    action_type TEXT NOT NULL, -- 'expense_created', 'expense_updated', 'expense_deleted', 'settlement_created', 'member_joined', 'member_left', 'member_removed'
-    target_type TEXT, -- 'expense', 'settlement', 'member'
-    target_id TEXT,  -- UUID of the target entity
-    details TEXT, -- JSON, see Activity Log Details below
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- Activity log `details`: JSON with relevant info for display (description, amount, usernames, etc.)
+-- Activity feed: query events table filtered by aggregate_id (group_id)
+-- No separate activity_log table needed
 
 -- Exchange rate cache
 CREATE TABLE exchange_rates (
@@ -608,9 +614,10 @@ Debt assignment:
 heist/
 ├── app.py              # Flask app, routes, middleware
 ├── db.py               # Database connection, raw SQL queries
+├── events.py           # Event store: append events, update materialized tables
 ├── balance.py          # Balance calculation, simplification
 ├── exchange.py         # ECB rate fetching, caching
-├── schema.sql          # Database schema
+├── schema.sql          # Database schema (events + materialized tables)
 ├── static/
 │   └── style.css       # Minimal CSS
 ├── templates/
@@ -633,6 +640,26 @@ heist/
 ├── gunicorn.conf.py
 └── heist.service       # systemd unit file
 ```
+
+## Event Sourcing
+
+**Architecture:** Hybrid event sourcing
+- `events` table is the source of truth (immutable, append-only)
+- Materialized tables (users, groups, expenses, etc.) are derived views for fast reads
+
+**Write path:**
+1. Validate the action
+2. Insert event into `events` table
+3. Update materialized tables
+
+**Read path:** Query materialized tables directly (fast)
+
+**Activity feed:** Query `events` table filtered by group_id
+
+**Benefits:**
+- Full audit trail: can reconstruct what happened and when
+- Can rebuild state from events if needed
+- Can answer "what was the state at time X?" by replaying events
 
 ## Date & Time Handling
 
@@ -713,14 +740,14 @@ sudo systemctl start heist
 
 ## Implementation Order
 
-1. **Foundation**: Project setup, DB schema, Flask app with auth middleware, base template, error pages
-2. **Users & Groups**: Auto-create users, profile page, groups list, create group, group view
-3. **Expenses**: Create/edit/delete expense, single payer, equal split
+1. **Foundation**: Project setup, DB schema (events + materialized tables), event store helpers, Flask app with auth middleware, base template, error pages
+2. **Users & Groups**: Auto-create users (via events), profile page, groups list, create group, group view
+3. **Expenses**: Create/edit/delete expense (via events), single payer, equal split
 4. **Split Types**: Percentage, shares, exact amounts, live preview, multiple payers
-5. **Balances & Settlements**: Balance calculation, display, settlement form, simplification
+5. **Balances & Settlements**: Balance calculation, display, settlement form (via events), simplification
 6. **Exchange Rates**: ECB fetching, caching, multi-currency display
-7. **Group Management**: Settings, invites, invite links, QR codes, leave/remove
-8. **Activity Feed**: Logging and display
+7. **Group Management**: Settings, invites (via events), invite links, QR codes, leave/remove
+8. **Activity Feed**: Query and display events for group
 9. **Polish**: Validation, error handling, mobile testing, production deployment
 
 ## TODO / Future Enhancements
