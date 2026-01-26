@@ -101,8 +101,9 @@ Special exe.dev URLs:
 
 ### Expenses
 - [ ] Create expense form (separate page)
-- [ ] Multiple payers with individual amounts
-- [ ] Add/remove payer UI
+- [ ] Single payer mode (default): amount + paid by dropdown
+- [ ] "Split payment" toggle to expand multiple payers mode
+- [ ] Multiple payers: add/remove payers, individual amounts
 - [ ] Currency input (defaults to group currency)
 - [ ] Description input
 - [ ] Date picker (default: today)
@@ -308,13 +309,17 @@ Single scrollable page with sections:
 ### 6. Expense Form (`/groups/<id>/expenses/new`, `/expenses/<id>/edit`)
 Separate page (no modals):
 - Description input
+- Amount input
 - Currency dropdown (defaults to group's default currency)
 - Date/time picker (defaults to now)
-- **Paid by section**:
-  - List of payers with amount input for each
-  - "Add payer" button to add more
-  - Default: current user with empty amount
-  - Total shown (sum of all payer amounts)
+- **Paid by section** (default: single payer mode):
+  - "Paid by" dropdown (defaults to current user)
+  - "Split payment..." link to expand multiple payers
+  - **Multiple payers mode** (when expanded):
+    - List of payers, each with name + amount input
+    - "Add payer" button
+    - Total shown (sum of all payer amounts, must match expense amount)
+    - "Single payer" link to collapse back
 - Split type tabs: Equal | Percentage | Shares | Exact
 - Participant checkboxes (all checked by default)
 - Per split type:
