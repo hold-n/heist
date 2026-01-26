@@ -182,12 +182,12 @@ Goal: Proper UTC storage with local display.
 - [ ] Client-side JS to convert local → UTC on form submit
 - [ ] Use `datetime-local` input type
 
-## Phase 18: Session Optimization
+## Phase 18: Session Optimization ✅
 Goal: Cache user_id in session to reduce DB lookups.
 
-- [ ] Store user_id in session after first lookup
-- [ ] Check session before DB lookup on each request
-- [ ] Invalidate session cache if user not found
+- [x] Store user_id in session after first lookup
+- [x] Check session before DB lookup on each request
+- [x] Invalidate session cache if user not found
 
 ## Phase 19: Event Sourcing Writes
 Goal: True event sourcing where events drive state.
