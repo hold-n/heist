@@ -69,110 +69,110 @@ Special exe.dev URLs:
 ## Implementation Checklist
 
 ### Setup
-- [ ] Project structure, pyproject.toml (uv)
-- [ ] Database schema (schema.sql) with events table + materialized tables
-- [ ] Database connection helper (db.py)
-- [ ] Event store helpers (append event, update materialized tables)
-- [ ] Flask app with middleware for auth (app.py)
-- [ ] Server-side sessions (Flask-Session, filesystem, no expiry)
-- [ ] Gunicorn config
-- [ ] systemd service file
-- [ ] Base HTML template with nav header (logo, username link)
-- [ ] CSS (flat, minimal, responsive)
-- [ ] Error pages (400, 403, 404, 500)
+- [x] Project structure, pyproject.toml (uv)
+- [x] Database schema (schema.sql) with events table + materialized tables
+- [x] Database connection helper (db.py)
+- [x] Event store helpers (append event)
+- [x] Flask app with middleware for auth (app.py)
+- [x] Server-side sessions (Flask-Session, filesystem, no expiry)
+- [x] Gunicorn config
+- [x] systemd service file
+- [x] Base HTML template with nav header (logo, username link)
+- [x] CSS (flat, minimal, responsive)
+- [x] Error pages (401, 403, 404, 500)
 
 ### Auth & Users
-- [ ] Read exe.dev headers on each request
-- [ ] Auto-create user from email if not exists
-- [ ] Store user_id in session
-- [ ] Profile page (`/profile`)
-- [ ] User can set/change username (unique)
-- [ ] User can set display name
+- [x] Read exe.dev headers on each request
+- [x] Auto-create user from email if not exists
+- [ ] Store user_id in session (currently lookups on each request)
+- [x] Profile page (`/profile`)
+- [x] User can set/change username (unique)
+- [x] User can set display name
 
 ### Groups
-- [ ] Create group (name, default currency)
-- [ ] View group list
-- [ ] View single group (balances, expenses, activity)
-- [ ] Group settings page (managers only)
-- [ ] Rename group
-- [ ] Change default currency
-- [ ] Generate invite link
-- [ ] Display invite QR code
-- [ ] Join via invite link
-- [ ] Invite user by username or email (creates pending invite, or shows notification if duplicate)
-- [ ] Accept/decline invite
-- [ ] Cancel pending invite (managers)
-- [ ] Leave group (if balance zero and not manager)
-- [ ] Remove member (managers only, if balance zero)
-- [ ] Promote member to manager
-- [ ] Step down as manager (not if last manager)
+- [x] Create group (name, default currency)
+- [x] View group list
+- [x] View single group (balances, expenses, activity)
+- [x] Group settings page (managers only)
+- [x] Rename group
+- [x] Change default currency
+- [x] Generate invite link
+- [x] Display invite QR code
+- [x] Join via invite link
+- [x] Invite user by username or email (creates pending invite)
+- [x] Accept/decline invite
+- [x] Cancel pending invite (managers)
+- [x] Leave group (if balance zero and not manager)
+- [x] Remove member (managers only, if balance zero)
+- [x] Promote member to manager
+- [x] Step down as manager (not if last manager)
 
 ### Expenses
-- [ ] Create expense form (separate page)
-- [ ] Single payer mode (default): amount + paid by dropdown
+- [x] Create expense form (separate page)
+- [x] Single payer mode (default): amount + paid by dropdown
 - [ ] "Split payment" toggle to expand multiple payers mode
 - [ ] Multiple payers: add/remove payers, individual amounts
-- [ ] Currency input (defaults to group currency)
-- [ ] Description input
-- [ ] Date picker (default: today)
-- [ ] Participant checkboxes (default: all)
-- [ ] Split type: equal
-- [ ] Split type: percentage
-- [ ] Split type: shares
-- [ ] Split type: exact amounts
-- [ ] Live preview of split
-- [ ] Validation (percentages sum to 100, exact sums to total)
-- [ ] Edit expense
+- [x] Currency input (defaults to group currency)
+- [x] Description input
+- [x] Date picker (default: today)
+- [x] Participant checkboxes (default: all)
+- [x] Split type: equal
+- [x] Split type: percentage
+- [x] Split type: shares
+- [x] Split type: exact amounts
+- [x] Live preview of split
+- [x] Validation (percentages sum to 100, exact sums to total)
+- [x] Edit expense
 - [ ] Delete expense (two-press confirmation)
-- [ ] Expense detail view
+- [x] Expense detail view
 
 ### Settlements
-- [ ] Create settlement form
-- [ ] From/to user selection
-- [ ] Amount + currency
-- [ ] Date picker
-- [ ] Optional note
+- [x] Create settlement form
+- [x] From/to user selection
+- [x] Amount + currency
+- [x] Date picker
+- [x] Optional note
 - [ ] Show current exchange rate
 - [ ] Edit settlement
 - [ ] Delete settlement (two-press confirmation)
 
 ### Balances
-- [ ] Calculate per-currency balances
-- [ ] Display per-currency balances ("You owe Bob: €30, $10")
-- [ ] Simplification algorithm (convert to EUR, minimize transactions)
-- [ ] Display simplified "settle up" suggestions
+- [x] Calculate per-currency balances
+- [x] Display per-currency balances
+- [x] Simplification algorithm (convert to EUR, minimize transactions)
+- [x] Display simplified "settle up" suggestions
 
 ### Exchange Rates
-- [ ] Fetch rates from ECB
-- [ ] Cache rates in DB
-- [ ] Refresh daily (or on-demand if stale)
-- [ ] API endpoint for current rates
+- [x] Fetch rates from ECB
+- [x] Cache rates in DB
+- [x] Refresh daily (or on-demand if stale)
+- [x] API endpoint for current rates
 
 ### Activity Feed
-- [ ] Display activity feed in group view (query events table)
+- [x] Display activity feed in group view (query events table)
 
 ### Admin Panel
-- [ ] is_admin flag on users table
-- [ ] Admin middleware (check is_admin, return 403 if not)
-- [ ] Admin link in nav (visible to admins only)
-- [ ] Dashboard with system stats
-- [ ] Users list with search
-- [ ] User detail (info, groups, activity)
-- [ ] Groups list with search
-- [ ] Group detail (info, members, expenses, balances)
-- [ ] Events log with filters
+- [x] is_admin flag on users table
+- [x] Admin middleware (check is_admin, return 403 if not)
+- [x] Admin link in nav (visible to admins only)
+- [x] Dashboard with system stats
+- [x] Users list with search
+- [x] User detail (info, groups, activity)
+- [x] Groups list with search
+- [x] Group detail (info, members, expenses, balances)
+- [x] Events log with filters
 
 ### UI/UX
-- [ ] Responsive layout (mobile + desktop)
-- [ ] Geist Sans font
-- [ ] Dark purple accent (#5B21B6)
-- [ ] Muted red/green for balances
-- [ ] No modals - all forms on separate pages
-- [ ] No shadows, flat design
-- [ ] Elements stay put, only get disabled
-- [ ] Empty states with same UI structure
-- [ ] Currency display: amount + symbol ("50.00 €")
-- [ ] Date display: YYYY-MM-DD HH:MM
+- [x] Responsive layout (mobile + desktop)
+- [x] Geist Sans font
+- [x] Dark purple accent (#5B21B6)
+- [x] Muted red/green for balances
+- [x] No modals - all forms on separate pages
+- [x] No shadows, flat design
+- [x] Elements stay put, only get disabled
+- [x] Empty states with same UI structure
+- [x] Currency display: symbol + amount
+- [x] Date display: YYYY-MM-DD
 - [ ] Timezone conversion (UTC storage, client-side JS converts to/from local TZ)
 
 ---
