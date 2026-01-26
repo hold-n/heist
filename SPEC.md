@@ -1,0 +1,604 @@
+# Heist - Expense Splitting App
+
+## Specification
+
+## Overview
+
+A web application for tracking shared expenses among groups of users. Users can create groups, add expenses, track who owes whom, and settle debts.
+
+## Tech Stack
+
+- **Backend**: Python with Flask, served via Gunicorn + systemd
+- **Database**: SQLite with raw SQL (no ORM)
+- **Frontend**: HTMX (latest) + minimal CSS
+- **Auth**: exe.dev headers (`X-ExeDev-UserID`, `X-ExeDev-Email`)
+- **Sessions**: Server-side (filesystem-backed), cookie holds session ID only
+
+## Authentication
+
+**Current implementation (exe.dev private mode):**
+
+exe.dev proxy provides headers on every request:
+- `X-ExeDev-UserID`: Stable unique user identifier  
+- `X-ExeDev-Email`: User's email address
+
+On each request:
+1. Read exe.dev headers
+2. Lookup user by email in DB
+3. If not found, create user record (UUID, email from header)
+4. Store user ID in server-side session
+5. Attach user to request context
+
+No login page needed - if someone can access the app, they're authenticated.
+
+**Sessions:**
+- Server-side, filesystem-backed (Flask-Session)
+- Cookie holds only session ID (not data)
+- Session stores: `user_id`, `timezone` (from browser)
+
+For local development, use mitmdump to inject test headers:
+```bash
+mitmdump \
+  --mode reverse:http://localhost:8000 \
+  --listen-port 3000 \
+  --set modify_headers='/~q/X-Exedev-Email/user@example.com' \
+  --set modify_headers='/~q/X-Exedev-Userid/usr1234'
+```
+
+Special exe.dev URLs:
+- Logout: POST `https://chimera-purple.exe.xyz/__exe.dev/logout`
+
+**Future auth options (for public access, no secrets stored):**
+- Passkeys/WebAuthn - browser stores private key, we store only public key
+- OAuth providers (Google, GitHub, exe.dev) - we store only provider user ID
+- Magic link to email - no secret stored, link contains signed token
+
+## Implementation Checklist
+
+### Setup
+- [ ] Project structure, requirements.txt
+- [ ] Database schema (schema.sql)
+- [ ] Database connection helper (db.py)
+- [ ] Flask app with middleware for auth (app.py)
+- [ ] Server-side sessions (Flask-Session, filesystem)
+- [ ] Gunicorn config
+- [ ] systemd service file
+- [ ] Base HTML template with CSS
+
+### Auth & Users
+- [ ] Read exe.dev headers on each request
+- [ ] Auto-create user from email if not exists
+- [ ] Store user_id in session
+- [ ] User can set/change username
+- [ ] User can set display name
+
+### Groups
+- [ ] Create group (name, default currency)
+- [ ] View group list
+- [ ] View single group (balances, expenses, activity)
+- [ ] Group settings page (creator only)
+- [ ] Rename group
+- [ ] Change default currency
+- [ ] Generate invite link
+- [ ] Display invite QR code
+- [ ] Join via invite link
+- [ ] Invite user by username (creates pending invite)
+- [ ] Accept/decline invite
+- [ ] Cancel pending invite (creator)
+- [ ] Leave group (if balance zero)
+- [ ] Remove member (creator, if balance zero)
+
+### Expenses
+- [ ] Create expense form (separate page)
+- [ ] Payer selection (default: current user)
+- [ ] Amount + currency input
+- [ ] Description input
+- [ ] Date picker (default: today)
+- [ ] Participant checkboxes (default: all)
+- [ ] Split type: equal
+- [ ] Split type: percentage
+- [ ] Split type: shares
+- [ ] Split type: exact amounts
+- [ ] Live preview of split
+- [ ] Validation (percentages sum to 100, exact sums to total)
+- [ ] Edit expense
+- [ ] Delete expense (with confirmation)
+- [ ] Expense detail view
+
+### Settlements
+- [ ] Create settlement form
+- [ ] From/to user selection
+- [ ] Amount + currency
+- [ ] Date picker
+- [ ] Optional note
+- [ ] Show current exchange rate
+
+### Balances
+- [ ] Calculate per-currency balances
+- [ ] Display per-currency balances ("You owe Bob: €30, $10")
+- [ ] Simplification algorithm (convert to EUR, minimize transactions)
+- [ ] Display simplified "settle up" suggestions
+
+### Exchange Rates
+- [ ] Fetch rates from ECB
+- [ ] Cache rates in DB
+- [ ] Refresh daily (or on-demand if stale)
+- [ ] API endpoint for current rates
+
+### Activity Feed
+- [ ] Log expense created
+- [ ] Log expense updated
+- [ ] Log expense deleted
+- [ ] Log settlement created
+- [ ] Log member joined
+- [ ] Log member left
+- [ ] Log member removed
+- [ ] Display activity feed in group view
+
+### UI/UX
+- [ ] Responsive layout (mobile + desktop)
+- [ ] Inter font
+- [ ] Dark purple accent (#5B21B6)
+- [ ] Muted red/green for balances
+- [ ] No modals - all forms on separate pages
+- [ ] No shadows, flat design
+- [ ] Elements stay put, only get disabled
+- [ ] Empty states with same UI structure
+- [ ] Currency display: amount + symbol ("50.00 €")
+- [ ] Date display: YYYY-MM-DD HH:MM
+- [ ] Timezone conversion (UTC storage, browser TZ display)
+
+---
+
+## Core Concepts
+
+### Users
+- Separate entity with random primary ID (UUID)
+- Unique username (user-chosen, for discovery/adding to groups)
+- Optional email, telegram (for notifications only, not auth)
+- Currently auto-created from exe.dev email header on first access
+- Can belong to multiple groups
+
+**Adding users to groups:**
+- By username → sends group invite, user must accept
+- Invite link → user clicks to join directly  
+- QR code → displays invite link as QR, scannable to join
+
+### Groups
+- Named collection of users
+- Created by a user (the "creator")
+- Has a magic invite link for others to join
+- Has a default currency (EUR, GBP, or USD)
+- Groups are retained indefinitely (no deletion)
+
+### Group Membership
+- Creator can add members by email (must exist in DB - i.e., must have logged in once)
+- Creator can generate magic invite links for anyone to join
+- Members can leave if their balance is zero
+- Creator can remove members if their balance is zero
+
+### Expenses
+- **Payer**: Who paid the money (must be group member)
+- **Amount**: Positive decimal amount
+- **Currency**: EUR (default), GBP, USD
+- **Description**: What the expense was for
+- **Date**: When the expense occurred
+- **Participants**: Subset of group members (defaults to all)
+- **Split type**: How to divide the expense
+  - Equal: Split evenly among participants
+  - Percentage: Each participant pays a percentage (must sum to 100%)
+  - Shares: Integer shares (e.g., 1:2:1 ratio)
+  - Exact amounts: Specify exact amount per participant (must sum to total)
+- Anyone in the group can create/edit/delete expenses
+- Editing/deleting recalculates all balances
+
+### Settlements
+- Record of one user paying another to settle debt
+- Has amount, currency, date, and optional note
+- Reduces debt between two users
+- Anyone in the group can record settlements
+
+### Debt Graph
+- Per-currency directed graph of who owes whom
+- Stored precisely - exact debt in each currency at all times
+- Example: Alice owes Bob €30, Carol owes Alice $20
+
+### Simplification
+- For **display** and **settlement suggestions** only
+- Convert all debts to EUR using reference exchange rates
+- Minimize number of transactions needed to settle all debts
+- Original per-currency debts remain stored and accurate
+- Recalculated on demand, not stored
+
+### Exchange Rates
+- Source: European Central Bank (free, no API key)
+- Cached on backend, refresh daily
+- Base currency: EUR
+- Supported: EUR, GBP, USD
+- Used for simplification calculations
+- At settlement time, user sees the rate being used
+
+## UI Screens
+
+### 1. Groups List (`/`)
+- List of user's groups (cards or rows)
+- Each shows: group name, member count, your net balance (simplified)
+- "Create group" button always visible (not hidden when empty)
+- Pending invites section (if any) - accept/decline buttons
+- Click group → go to group view
+
+### 2. Group View (`/groups/<id>`)
+Single scrollable page with sections:
+
+**Header**
+- Group name
+- Member avatars/names
+- Settings link (for creator)
+- "Leave group" button (if balance is zero)
+
+**Your Balances**
+- Per-currency balances with each member
+- "You owe Bob: €30, $10" or "Bob owes you: €20"
+- Color: muted red for owe, muted green for owed
+
+**Settle Up Section**
+- Simplified suggestions: "Pay Bob €45 to settle all debts"
+- "Record settlement" button
+
+**Expenses Section**
+- "Add expense" button
+- List of expenses (most recent first)
+- Each shows: description, amount, who paid, date, split summary
+- Click → go to expense detail/edit page
+
+**Activity Feed Section**
+- Chronological feed (most recent first)
+- Shows: expense added/edited/deleted, settlement recorded, member joined/left
+- Who did it and when
+
+### 3. Create Group (`/groups/new`)
+- Group name input
+- Default currency dropdown (EUR, GBP, USD)
+- Submit → creates group, redirects to group view
+
+### 4. Group Settings (`/groups/<id>/settings`)
+- Only accessible by group creator
+- Rename group
+- Change default currency
+- Invite member by username (sends invite, must accept)
+- Magic invite link (copy button)
+- QR code for invite link
+- Pending invites list (can cancel)
+- Members list with "remove" button (if balance zero)
+
+### 5. Join Group (`/invite/<token>`)
+- Shows group name
+- "Join" button
+- After join → redirect to group view
+
+### 6. Expense Form (`/groups/<id>/expenses/new`, `/expenses/<id>/edit`)
+Separate page (no modals):
+- Description input
+- Amount input
+- Currency dropdown
+- Date picker (defaults to today)
+- Paid by dropdown (defaults to current user)
+- Split type tabs: Equal | Percentage | Shares | Exact
+- Participant checkboxes (all checked by default)
+- Per split type:
+  - Equal: just checkboxes
+  - Percentage: checkbox + percentage input per person (must sum to 100)
+  - Shares: checkbox + shares input per person
+  - Exact: checkbox + amount input per person (must sum to total)
+- Live preview of who owes what
+- Submit / Cancel buttons
+- For edit: Delete button (with confirmation)
+
+### 7. Settlement Form (`/groups/<id>/settlements/new`)
+Separate page:
+- From dropdown (who paid)
+- To dropdown (who received)
+- Amount input
+- Currency dropdown
+- Date picker
+- Note input (optional)
+- Current exchange rate shown
+- Submit / Cancel buttons
+
+### 8. Expense Detail (`/expenses/<id>`)
+- Full expense details
+- Who paid, amount, date, description
+- Split breakdown (who owes what)
+- Edit button
+- Back to group link
+
+## UI Design Principles
+
+### Layout
+- **Minimal**: No unnecessary elements
+- **Flat**: No shadows, no gradients
+- **Persistent**: Elements stay put, never disappear - only get disabled
+- **No modals**: All forms on separate pages
+- **Responsive**: Single column on mobile, wider on desktop
+- **Scroll-based navigation on mobile**: No hamburger menus
+
+### Colors
+- **Background**: White or very light gray
+- **Text**: Near-black (#1a1a1a)
+- **Accent**: Dark purple (#5B21B6) for buttons, links, interactive elements
+- **Positive balance**: Muted green (#166534) - classy, not flashy
+- **Negative balance**: Muted red (#991B1B) - classy, not flashy
+- **Borders**: Light gray (#e5e5e5)
+- **Disabled**: Gray (#9ca3af)
+
+### Typography
+- **Font**: Inter (widely available, clean sans-serif)
+- **Fallback**: system-ui, -apple-system, sans-serif
+- **Sizes**: 14px base, 16px for important text, 12px for secondary
+
+### Spacing
+- Consistent 8px grid
+- Generous padding in touch targets (min 44px height on mobile)
+
+### Currency Display
+- Amount followed by symbol: "50.00 €", "30.00 £", "25.00 $"
+
+### Empty States
+- Same UI as populated state
+- Buttons always visible
+- Text like "No expenses yet" where list would be
+
+### Animations
+- Minimal or none
+- Subtle transitions on hover states (0.15s)
+- No sliding, fading, or disappearing elements
+
+## Database Schema
+
+```sql
+-- Users (our own entity, currently auto-created from exe.dev headers)
+CREATE TABLE users (
+    id TEXT PRIMARY KEY,  -- UUID
+    username TEXT UNIQUE,  -- user-chosen, for discovery (nullable until set)
+    email TEXT UNIQUE,  -- from exe.dev header, nullable in future
+    display_name TEXT,
+    telegram TEXT,  -- for future notifications
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Group invites (when adding by username)
+CREATE TABLE group_invites (
+    id INTEGER PRIMARY KEY,
+    group_id TEXT REFERENCES groups(id),
+    invited_user_id TEXT REFERENCES users(id),
+    invited_by TEXT REFERENCES users(id),
+    status TEXT NOT NULL DEFAULT 'pending',  -- 'pending', 'accepted', 'declined'
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    responded_at TIMESTAMP
+);
+
+-- Groups
+CREATE TABLE groups (
+    id TEXT PRIMARY KEY,  -- UUID
+    name TEXT NOT NULL,
+    default_currency TEXT NOT NULL DEFAULT 'EUR',
+    invite_token TEXT UNIQUE NOT NULL,
+    created_by TEXT REFERENCES users(id),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Group membership
+CREATE TABLE group_members (
+    group_id TEXT REFERENCES groups(id),
+    user_id TEXT REFERENCES users(id),
+    joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (group_id, user_id)
+);
+
+-- Expenses
+CREATE TABLE expenses (
+    id TEXT PRIMARY KEY,  -- UUID
+    group_id TEXT REFERENCES groups(id),
+    paid_by TEXT REFERENCES users(id),
+    amount DECIMAL(10,2) NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'EUR',
+    description TEXT,
+    expense_date DATE NOT NULL,
+    split_type TEXT NOT NULL, -- 'equal', 'percentage', 'shares', 'exact'
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT REFERENCES users(id),
+    updated_at TIMESTAMP,
+    updated_by TEXT REFERENCES users(id)
+);
+
+-- Expense participants and their share
+CREATE TABLE expense_splits (
+    expense_id TEXT REFERENCES expenses(id) ON DELETE CASCADE,
+    user_id TEXT REFERENCES users(id),
+    share_value DECIMAL(10,4) NOT NULL, -- meaning depends on split_type
+    owed_amount DECIMAL(10,2) NOT NULL, -- calculated amount this user owes
+    PRIMARY KEY (expense_id, user_id)
+);
+
+-- Settlements (one user pays another)
+CREATE TABLE settlements (
+    id TEXT PRIMARY KEY,  -- UUID
+    group_id TEXT REFERENCES groups(id),
+    paid_by TEXT REFERENCES users(id),
+    paid_to TEXT REFERENCES users(id),
+    amount DECIMAL(10,2) NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'EUR',
+    note TEXT,
+    settlement_date DATE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT REFERENCES users(id)
+);
+
+-- Activity log
+CREATE TABLE activity_log (
+    id INTEGER PRIMARY KEY,
+    group_id TEXT REFERENCES groups(id),
+    user_id TEXT REFERENCES users(id), -- who performed the action
+    action_type TEXT NOT NULL, -- 'expense_created', 'expense_updated', 'expense_deleted', 'settlement_created', 'member_joined', 'member_left', 'member_removed'
+    target_type TEXT, -- 'expense', 'settlement', 'member'
+    target_id INTEGER,
+    details TEXT, -- JSON with relevant details for display
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Exchange rate cache
+CREATE TABLE exchange_rates (
+    currency TEXT PRIMARY KEY,
+    rate_to_eur DECIMAL(10,6) NOT NULL,
+    fetched_at TIMESTAMP NOT NULL
+);
+```
+
+## URL Routes
+
+### Pages (return HTML)
+```
+GET  /                          → Groups list
+GET  /groups/new                → Create group form
+POST /groups                    → Create group (redirect to group view)
+GET  /groups/<id>               → Group view
+GET  /groups/<id>/settings      → Group settings (creator only)
+POST /groups/<id>/settings      → Update group settings
+GET  /groups/<id>/expenses/new  → New expense form
+POST /groups/<id>/expenses      → Create expense (redirect to group)
+GET  /expenses/<id>             → Expense detail
+GET  /expenses/<id>/edit        → Edit expense form
+POST /expenses/<id>             → Update expense (redirect to group)
+POST /expenses/<id>/delete      → Delete expense (redirect to group)
+GET  /groups/<id>/settlements/new → New settlement form
+POST /groups/<id>/settlements   → Create settlement (redirect to group)
+GET  /invite/<token>            → Join group page
+POST /invite/<token>/join       → Join group (redirect to group)
+POST /groups/<id>/leave         → Leave group (redirect to groups list)
+POST /groups/<id>/members/<uid>/remove → Remove member (creator only)
+POST /groups/<id>/invite-by-username    → Send invite to user (creator only)
+POST /invites/<id>/accept               → Accept group invite
+POST /invites/<id>/decline              → Decline group invite
+POST /groups/<id>/invites/<id>/cancel   → Cancel pending invite (creator only)
+```
+
+### HTMX Partials (return HTML fragments)
+```
+GET /groups/<id>/balances       → Balances section
+GET /groups/<id>/expenses-list  → Expenses list section
+GET /groups/<id>/activity       → Activity feed section
+```
+
+### API (return JSON)
+```
+GET /api/exchange-rates         → Current cached rates
+```
+
+## Debt Calculation Algorithm
+
+### Per-Currency Balance Calculation
+For each currency in a group:
+1. For each expense in that currency:
+   - Payer is owed `(total - their_share)` by others
+   - Each participant owes their `owed_amount` to payer
+2. For each settlement in that currency:
+   - Reduce debt from `paid_by` to `paid_to` by amount
+3. Result: directed graph of debts per currency
+
+### Simplification Algorithm (for display/settlement suggestions)
+1. Convert all per-currency debts to EUR using current exchange rates
+2. Calculate net balance for each user (positive = owed money, negative = owes money)
+3. Greedily match largest creditor with largest debtor
+4. Repeat until all balanced
+5. Return simplified list of "A pays B €X" transactions
+
+## File Structure
+
+```
+heist/
+├── app.py              # Flask app, routes, middleware
+├── db.py               # Database connection, raw SQL queries
+├── balance.py          # Balance calculation, simplification
+├── exchange.py         # ECB rate fetching, caching
+├── schema.sql          # Database schema
+├── static/
+│   └── style.css       # Minimal CSS
+├── templates/
+│   ├── base.html       # Base template with nav
+│   ├── groups.html     # Groups list
+│   ├── group.html      # Group view
+│   ├── group_new.html  # Create group
+│   ├── group_settings.html
+│   ├── expense.html    # Expense detail
+│   ├── expense_form.html # Create/edit expense
+│   ├── settlement_form.html
+│   ├── invite.html     # Join group
+│   └── partials/
+│       ├── balances.html
+│       ├── expenses_list.html
+│       └── activity.html
+├── requirements.txt
+├── gunicorn.conf.py
+└── heist.service       # systemd unit file
+```
+
+## Date & Time Handling
+
+- All timestamps stored as UTC in database
+- Display format: `YYYY-MM-DD HH:MM`
+- Convert to user's timezone for display (detected from browser)
+- Date inputs use `YYYY-MM-DD` format
+
+## Security
+
+- All routes require exe.dev headers (middleware rejects if missing)
+- Users can only access groups they belong to
+- Only group creator can access settings, add/remove members
+- SQL injection prevented via parameterized queries
+- CSRF protection via Flask-WTF or manual tokens
+- Invite tokens are random UUIDs (unguessable)
+
+## Development Setup
+
+```bash
+cd splitwise
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python -c "from db import init_db; init_db()"
+
+# Terminal 1: Run Gunicorn
+gunicorn -b 127.0.0.1:8000 app:app --reload
+
+# Terminal 2: Run mitmdump for auth headers
+mitmdump \
+  --mode reverse:http://localhost:8000 \
+  --listen-port 3000 \
+  --set modify_headers='/~q/X-Exedev-Email/test@example.com' \
+  --set modify_headers='/~q/X-Exedev-Userid/testuser123'
+
+# Access at http://localhost:3000
+```
+
+## Production Setup
+
+```bash
+sudo cp splitwise.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable heist
+sudo systemctl start heist
+
+# Access at https://chimera-purple.exe.xyz:8000/
+```
+
+## TODO / Future Enhancements
+
+- [ ] Pagination on expenses and activity feed
+- [ ] CSV export of expenses and balances
+- [ ] Email notifications (optional)
+- [ ] Recurring expenses
+- [ ] Telegram integration for notifications
+- [ ] Public access with proper auth (no secrets stored):
+  - Passkeys/WebAuthn (primary) - browser stores key, we store only public key
+  - OAuth providers (Google, GitHub, exe.dev) - we store only provider ID
+  - Magic link to email (fallback)
