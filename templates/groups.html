@@ -1,56 +1,51 @@
 {% extends "base.html" %}
 {% block title %}My Groups - Heist{% endblock %}
 {% block content %}
-<div class="container">
-    <div class="page-header">
-        <h1>My Groups</h1>
-        <a href="{{ url_for('new_group') }}" class="btn btn-primary">Create group</a>
-    </div>
+<div class="page-title">
+    <h1>My Groups</h1>
+    <a href="{{ url_for('new_group') }}" class="btn btn-primary">Create group</a>
+</div>
 
-    {% if pending_invites %}
-    <section class="invites-section">
-        <h2>Pending Invites</h2>
-        <div class="invites-list">
-            {% for invite in pending_invites %}
-            <div class="invite-card">
-                <div class="invite-info">
-                    <strong>{{ invite.group_name }}</strong>
-                    <span class="invite-from">from {{ invite.invited_by_name or invite.invited_by_email }}</span>
-                </div>
-                <div class="invite-actions">
-                    <form method="POST" action="{{ url_for('accept_invite', invite_id=invite.id) }}" style="display:inline">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-small btn-primary">Accept</button>
-                    </form>
-                    <form method="POST" action="{{ url_for('decline_invite', invite_id=invite.id) }}" style="display:inline">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-small btn-secondary">Decline</button>
-                    </form>
-                </div>
+{% if pending_invites %}
+<div class="section">
+    <h2>Pending Invites</h2>
+    <div class="stack">
+        {% for invite in pending_invites %}
+        <div class="card flex flex-between flex-center responsive">
+            <div class="flex flex-col gap-xs">
+                <strong>{{ invite.group_name }}</strong>
+                <span class="text-sm muted">from {{ invite.invited_by_name or invite.invited_by_email }}</span>
             </div>
-            {% endfor %}
+            <div class="row">
+                <form method="POST" action="{{ url_for('accept_invite', invite_id=invite.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-primary">Accept</button>
+                </form>
+                <form method="POST" action="{{ url_for('decline_invite', invite_id=invite.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-muted">Decline</button>
+                </form>
+            </div>
         </div>
-    </section>
-    {% endif %}
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
 
-    <section class="groups-section">
-        {% if groups %}
-        <div class="groups-list">
-            {% for group in groups %}
-            <a href="{{ url_for('view_group', group_id=group.id) }}" class="group-card">
-                <div class="group-info">
-                    <strong>{{ group.name }}</strong>
-                    <span class="group-meta">{{ group.member_count }} member{{ 's' if group.member_count != 1 else '' }}</span>
-                </div>
-                <div class="group-balance">
-                    <!-- Balance will go here -->
-                </div>
-            </a>
-            {% endfor %}
-        </div>
-        {% else %}
-        <p class="empty-state">No groups yet. Create one to get started!</p>
-        {% endif %}
-    </section>
+<div class="section">
+    {% if groups %}
+    <div class="stack">
+        {% for group in groups %}
+        <a href="{{ url_for('view_group', group_id=group.id) }}" class="card card-link flex flex-between flex-center">
+            <div class="flex flex-col gap-xs">
+                <strong>{{ group.name }}</strong>
+                <span class="text-sm muted">{{ group.member_count }} member{{ 's' if group.member_count != 1 else '' }}</span>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty">No groups yet. Create one to get started!</p>
+    {% endif %}
 </div>
 {% endblock %}

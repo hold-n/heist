@@ -1,56 +1,50 @@
 {% extends "base.html" %}
 {% block title %}{{ group.name }} - Heist{% endblock %}
 {% block content %}
-<div class="container">
-    <div class="group-header">
-        <div>
-            <h1>{{ group.name }}</h1>
-            <div class="group-meta">
-                {{ members|length }} member{{ 's' if members|length != 1 else '' }} • {{ group.default_currency }}
-            </div>
-        </div>
-        <div class="group-actions">
-            {% if is_creator %}
-            <a href="{{ url_for('group_settings', group_id=group.id) }}" class="btn btn-secondary">Settings</a>
-            {% else %}
-            <form method="POST" action="{{ url_for('leave_group', group_id=group.id) }}" style="display:inline">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-secondary">Leave group</button>
-            </form>
-            {% endif %}
-        </div>
+<div class="flex flex-between flex-center mb-xl pb-lg border-b">
+    <div>
+        <h1 class="text-2xl font-semibold mb-sm">{{ group.name }}</h1>
+        <div class="text-sm muted">{{ members|length }} member{{ 's' if members|length != 1 else '' }} • {{ group.default_currency }}</div>
     </div>
+    <div class="row">
+        {% if is_creator %}
+        <a href="{{ url_for('group_settings', group_id=group.id) }}" class="btn btn-muted">Settings</a>
+        {% else %}
+        <form method="POST" action="{{ url_for('leave_group', group_id=group.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-muted">Leave group</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
 
-    <section class="members-section">
-        <h2>Members</h2>
-        <div class="members-list">
-            {% for member in members %}
-            <div class="member-item">
-                <span class="member-name">{{ member.display_name or member.username or member.email }}</span>
-                {% if member.id == group.created_by %}
-                <span class="member-badge">Creator</span>
-                {% endif %}
-            </div>
-            {% endfor %}
-        </div>
-    </section>
+<div class="section">
+    <h2>Members</h2>
+    <div class="flex flex-wrap gap-sm">
+        {% for member in members %}
+        <span class="tag">
+            {{ member.display_name or member.username or member.email }}
+            {% if member.id == group.created_by %}<span class="badge">Creator</span>{% endif %}
+        </span>
+        {% endfor %}
+    </div>
+</div>
 
-    <section class="balances-section">
-        <h2>Your Balances</h2>
-        <p class="empty-state">All settled up!</p>
-    </section>
+<div class="section">
+    <h2>Your Balances</h2>
+    <p class="empty">All settled up!</p>
+</div>
 
-    <section class="expenses-section">
-        <div class="section-header">
-            <h2>Expenses</h2>
-            <a href="#" class="btn btn-primary">Add expense</a>
-        </div>
-        <p class="empty-state">No expenses yet</p>
-    </section>
+<div class="section">
+    <div class="flex flex-between flex-center mb-md">
+        <h2 class="mb-0">Expenses</h2>
+        <a href="#" class="btn btn-primary">Add expense</a>
+    </div>
+    <p class="empty">No expenses yet</p>
+</div>
 
-    <section class="activity-section">
-        <h2>Activity</h2>
-        <p class="empty-state">No activity yet</p>
-    </section>
+<div class="section">
+    <h2>Activity</h2>
+    <p class="empty">No activity yet</p>
 </div>
 {% endblock %}

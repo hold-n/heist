@@ -1,51 +1,48 @@
 {% extends "base.html" %}
 {% block title %}Profile - Heist{% endblock %}
 {% block content %}
-<div class="container">
-    <div class="page-header">
-        <h1>Profile</h1>
-    </div>
-
-    {% if error %}
-    <div class="alert alert-error">{{ error }}</div>
-    {% endif %}
-    
-    {% if success %}
-    <div class="alert alert-success">{{ success }}</div>
-    {% endif %}
-
-    <form method="POST" class="form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        
-        <div class="form-group">
-            <label for="email">Email</label>
-            <input type="email" id="email" value="{{ current_user.email }}" disabled>
-            <small class="form-hint">Managed by exe.dev</small>
-        </div>
-        
-        <div class="form-group">
-            <label for="username">Username</label>
-            <input type="text" id="username" name="username" 
-                   value="{{ current_user.username or '' }}"
-                   placeholder="Choose a username"
-                   pattern="[a-zA-Z0-9_]+"
-                   minlength="3" maxlength="30">
-            <small class="form-hint">3-30 characters, letters, numbers, underscores only. Used for discovery.</small>
-        </div>
-        
-        <div class="form-group">
-            <label for="display_name">Display Name</label>
-            <input type="text" id="display_name" name="display_name" 
-                   value="{{ current_user.display_name or '' }}"
-                   placeholder="Your name"
-                   maxlength="100">
-            <small class="form-hint">How you appear to others</small>
-        </div>
-        
-        <div class="form-actions">
-            <button type="submit" class="btn btn-primary">Save changes</button>
-            <a href="{{ url_for('index') }}" class="btn btn-secondary">Back to groups</a>
-        </div>
-    </form>
+<div class="page-title">
+    <h1>Profile</h1>
 </div>
+
+{% if error %}
+<div class="alert alert-error">{{ error }}</div>
+{% endif %}
+{% if success %}
+<div class="alert alert-success">{{ success }}</div>
+{% endif %}
+
+<form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    
+    <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" value="{{ current_user.email }}" disabled>
+        <span class="field-hint">Managed by exe.dev</span>
+    </div>
+    
+    <div class="field">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" 
+               value="{{ current_user.username or '' }}"
+               placeholder="Choose a username"
+               pattern="[a-zA-Z0-9_]+"
+               minlength="3" maxlength="30">
+        <span class="field-hint">3-30 characters, letters, numbers, underscores only. Used for discovery.</span>
+    </div>
+    
+    <div class="field">
+        <label for="display_name">Display Name</label>
+        <input type="text" id="display_name" name="display_name" 
+               value="{{ current_user.display_name or '' }}"
+               placeholder="Your name"
+               maxlength="100">
+        <span class="field-hint">How you appear to others</span>
+    </div>
+    
+    <div class="row">
+        <button type="submit" class="btn btn-primary">Save changes</button>
+        <a href="{{ url_for('index') }}" class="btn btn-muted">Back to groups</a>
+    </div>
+</form>
 {% endblock %}

@@ -9,10 +9,10 @@
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 </head>
 <body>
-    <header class="nav-header">
-        <a href="{{ url_for('index') }}" class="logo">Heist</a>
+    <header class="header">
+        <a href="{{ url_for('index') }}" class="header-logo">Heist</a>
         {% if current_user %}
-        <a href="{{ url_for('profile') }}" class="user-link">
+        <a href="{{ url_for('profile') }}" class="header-user">
             {{ current_user.display_name or current_user.username or current_user.email }}
         </a>
         {% endif %}
