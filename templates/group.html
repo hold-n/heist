@@ -107,7 +107,7 @@
                     {% for payer in expense.payers %}
                     {{ payer.display_name or payer.username or payer.email }}
                     {% endfor %}
-                    paid • {{ expense.expense_date[:10] if expense.expense_date else 'No date' }}
+                    paid • <span data-utc="{{ expense.expense_date }}" data-format="date">{{ expense.expense_date[:10] if expense.expense_date else 'No date' }}</span>
                 </span>
             </div>
             <span class="font-semibold">{{ '%.2f' % (expense.total_amount_cents / 100) }} {{ '€' if expense.currency == 'EUR' else '£' if expense.currency == 'GBP' else '$' }}</span>
@@ -133,7 +133,7 @@
                 <span class="text-sm muted">
                     paid {{ settlement.receiver_display_name or settlement.receiver_username or settlement.receiver_email }}
                     {% if settlement.note %}• {{ settlement.note }}{% endif %}
-                    • {{ settlement.settlement_date[:10] if settlement.settlement_date else '' }}
+                    • <span data-utc="{{ settlement.settlement_date }}" data-format="date">{{ settlement.settlement_date[:10] if settlement.settlement_date else '' }}</span>
                 </span>
             </div>
             <span class="font-semibold balance-positive">{{ '%.2f' % (settlement.amount_cents / 100) }} {{ '€' if settlement.currency == 'EUR' else '£' if settlement.currency == 'GBP' else '$' }}</span>
@@ -152,7 +152,7 @@
         {% for event in activity %}
         <div class="flex flex-between flex-center p-sm border-b">
             <span class="text-sm">{{ format_event(event, member_lookup) }}</span>
-            <span class="text-sm muted">{{ event.created_at[:16].replace('T', ' ') }}</span>
+            <span class="text-sm muted" data-utc="{{ event.created_at }}">{{ event.created_at[:16].replace('T', ' ') }}</span>
         </div>
         {% endfor %}
     </div>

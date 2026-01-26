@@ -22,7 +22,7 @@
         </div>
         <div>
             <div class="text-sm muted">Date</div>
-            <div>{{ expense.expense_date or 'Not set' }}</div>
+            <div data-utc="{{ expense.expense_date }}" data-format="date">{{ expense.expense_date[:10] if expense.expense_date else 'Not set' }}</div>
         </div>
         <div>
             <div class="text-sm muted">Paid by</div>

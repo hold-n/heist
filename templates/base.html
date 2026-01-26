@@ -42,5 +42,22 @@
     <main>
         {% block content %}{% endblock %}
     </main>
+    <script>
+    // Convert UTC timestamps to local time
+    document.querySelectorAll('[data-utc]').forEach(el => {
+        const utc = el.dataset.utc;
+        if (utc) {
+            const date = new Date(utc + 'Z');
+            const fmt = el.dataset.format || 'datetime';
+            if (fmt === 'date') {
+                el.textContent = date.toLocaleDateString();
+            } else if (fmt === 'time') {
+                el.textContent = date.toLocaleTimeString();
+            } else {
+                el.textContent = date.toLocaleString();
+            }
+        }
+    });
+    </script>
 </body>
 </html>

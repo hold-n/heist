@@ -39,7 +39,7 @@
         {% endif %}
         <div class="flex flex-between">
             <span class="muted">Date</span>
-            <span>{{ settlement.settlement_date[:10] if settlement.settlement_date else 'Not specified' }}</span>
+            <span data-utc="{{ settlement.settlement_date }}" data-format="date">{{ settlement.settlement_date[:10] if settlement.settlement_date else 'Not specified' }}</span>
         </div>
         <div class="flex flex-between">
             <span class="muted">Group</span>
