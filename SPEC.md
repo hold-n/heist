@@ -164,7 +164,7 @@ Special exe.dev URLs:
 
 ### UI/UX
 - [ ] Responsive layout (mobile + desktop)
-- [ ] Inter font
+- [ ] Geist Sans font
 - [ ] Dark purple accent (#5B21B6)
 - [ ] Muted red/green for balances
 - [ ] No modals - all forms on separate pages
@@ -443,7 +443,7 @@ Separate page:
 - **Disabled**: Gray (#9ca3af)
 
 ### Typography
-- **Font**: Inter (widely available, clean sans-serif)
+- **Font**: Geist Sans (widely available, clean sans-serif)
 - **Fallback**: system-ui, -apple-system, sans-serif
 - **Sizes**: 14px base, 16px for important text, 12px for secondary
 
@@ -846,8 +846,6 @@ sudo systemctl start heist
 
 - [ ] Pagination on expenses and activity feed
 - [ ] CSV export of expenses and balances
-- [ ] Email notifications (optional)
-- [ ] Recurring expenses
 - [ ] Telegram integration for notifications
 - [ ] Public access with proper auth (no user secrets stored):
   - Passkeys/WebAuthn (primary) - browser stores key, we store only public key

@@ -137,4 +137,61 @@ Goal: Read-only admin panel for system oversight.
 ---
 
 ## Current Status
-**Phase 12 complete. All phases done!**
+**Phase 12 complete.**
+
+---
+
+## Phase 13: Multiple Payers
+Goal: Support expenses paid by multiple people.
+
+- [ ] "Split payment" toggle on expense form
+- [ ] Multiple payers UI (add/remove payers, individual amounts)
+- [ ] Total calculated from payer amounts
+- [ ] "Single payer" link to collapse back
+- [ ] Update expense creation/editing to handle multiple payers
+
+## Phase 14: Settlement Management
+Goal: Full CRUD for settlements.
+
+- [ ] Settlement detail page (`/settlements/<id>`)
+- [ ] Edit settlement form (`/settlements/<id>/edit`)
+- [ ] Update settlement (`POST /settlements/<id>`)
+- [ ] Delete settlement (`POST /settlements/<id>/delete`)
+- [ ] Show exchange rate in settlement form
+
+## Phase 15: Two-Press Delete
+Goal: Safer deletion with confirmation.
+
+- [ ] Two-press delete for expenses (first press shows "Confirm", second deletes)
+- [ ] Two-press delete for settlements
+- [ ] Client-side JS for state management
+
+## Phase 16: HTMX Partials
+Goal: Partial page updates without full reload.
+
+- [ ] `GET /groups/<id>/balances` partial
+- [ ] `GET /groups/<id>/expenses-list` partial
+- [ ] `GET /groups/<id>/activity` partial
+- [ ] Wire up HTMX in templates
+
+## Phase 17: Timezone Handling
+Goal: Proper UTC storage with local display.
+
+- [ ] Store all timestamps as UTC
+- [ ] Client-side JS to convert UTC → local on display
+- [ ] Client-side JS to convert local → UTC on form submit
+- [ ] Use `datetime-local` input type
+
+## Phase 18: Session Optimization
+Goal: Cache user_id in session to reduce DB lookups.
+
+- [ ] Store user_id in session after first lookup
+- [ ] Check session before DB lookup on each request
+- [ ] Invalidate session cache if user not found
+
+## Phase 19: Event Sourcing Writes
+Goal: True event sourcing where events drive state.
+
+- [ ] Refactor writes to: validate → insert event → update materialized tables
+- [ ] Event handlers that update materialized tables from events
+- [ ] Ensure consistency between events and materialized state
