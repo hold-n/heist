@@ -92,7 +92,7 @@ Special exe.dev URLs:
 - [ ] Create group (name, default currency)
 - [ ] View group list
 - [ ] View single group (balances, expenses, activity)
-- [ ] Group settings page (creator only)
+- [ ] Group settings page (managers only)
 - [ ] Rename group
 - [ ] Change default currency
 - [ ] Generate invite link
@@ -100,7 +100,7 @@ Special exe.dev URLs:
 - [ ] Join via invite link
 - [ ] Invite user by username or email (creates pending invite, or shows notification if duplicate)
 - [ ] Accept/decline invite
-- [ ] Cancel pending invite (creator)
+- [ ] Cancel pending invite (managers)
 - [ ] Leave group (if balance zero and not manager)
 - [ ] Remove member (managers only, if balance zero)
 - [ ] Promote member to manager
@@ -132,6 +132,8 @@ Special exe.dev URLs:
 - [ ] Date picker
 - [ ] Optional note
 - [ ] Show current exchange rate
+- [ ] Edit settlement
+- [ ] Delete settlement (two-press confirmation)
 
 ### Balances
 - [ ] Calculate per-currency balances
@@ -174,7 +176,7 @@ Special exe.dev URLs:
 
 **Adding users to groups:**
 - By username or email → sends group invite, user must accept
-- Invite link → user clicks to join directly  
+- Invite link → user clicks to join directly (as regular member, not manager)
 - QR code → displays invite link as QR, scannable to join
 
 ### Groups
@@ -227,7 +229,7 @@ Result:
 - Record of one user paying another to settle debt
 - Has amount, currency, date, and optional note
 - Reduces debt between two users
-- Anyone in the group can record settlements
+- Anyone in the group can create/edit/delete settlements
 
 ### Debt Graph
 - Per-currency directed graph of who owes whom
@@ -282,7 +284,7 @@ Single scrollable page with sections:
 
 **Activity Feed Section**
 - Chronological feed (most recent first)
-- Shows: expense added/edited/deleted, settlement recorded, member joined/left
+- Shows: expense added/edited/deleted, settlement added/edited/deleted, member joined/left/removed/promoted, manager stepped down
 - Who did it and when
 
 ### 3. Create Group (`/groups/new`)
@@ -424,8 +426,8 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE events (
     id INTEGER PRIMARY KEY,
     event_type TEXT NOT NULL,
-    aggregate_type TEXT NOT NULL,  -- 'user', 'group'
-    aggregate_id TEXT NOT NULL,    -- user_id or group_id
+    aggregate_type TEXT NOT NULL,  -- 'user' or 'group'
+    aggregate_id TEXT NOT NULL,    -- user_id or group_id (group events include expenses, settlements, membership)
     payload TEXT NOT NULL,         -- JSON with full event data
     actor_id TEXT,                 -- user who triggered the event (null for system events)
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -439,7 +441,7 @@ CREATE INDEX idx_events_type ON events(event_type);
 -- member_joined, member_left, member_removed, member_promoted, manager_stepped_down
 -- member_invited, invite_accepted, invite_declined, invite_cancelled
 -- expense_created, expense_updated, expense_deleted
--- settlement_created
+-- settlement_created, settlement_updated, settlement_deleted
 
 -- MATERIALIZED TABLES (derived from events, for fast reads)
 
@@ -547,7 +549,7 @@ GET  /                          → Groups list
 GET  /groups/new                → Create group form
 POST /groups                    → Create group (redirect to group view)
 GET  /groups/<id>               → Group view
-GET  /groups/<id>/settings      → Group settings (creator only)
+GET  /groups/<id>/settings      → Group settings (managers only)
 POST /groups/<id>/settings      → Update group settings
 GET  /groups/<id>/expenses/new  → New expense form
 POST /groups/<id>/expenses      → Create expense (redirect to group)
@@ -557,6 +559,9 @@ POST /expenses/<id>             → Update expense (redirect to group)
 POST /expenses/<id>/delete      → Delete expense (redirect to group)
 GET  /groups/<id>/settlements/new → New settlement form
 POST /groups/<id>/settlements   → Create settlement (redirect to group)
+GET  /settlements/<id>/edit     → Edit settlement form
+POST /settlements/<id>          → Update settlement (redirect to group)
+POST /settlements/<id>/delete   → Delete settlement (redirect to group)
 GET  /invite/<token>            → Join group page
 POST /invite/<token>/join       → Join group (redirect to group)
 POST /groups/<id>/leave         → Leave group (redirect to groups list)
@@ -638,7 +643,7 @@ heist/
 │   ├── group_settings.html
 │   ├── expense.html    # Expense detail
 │   ├── expense_form.html # Create/edit expense
-│   ├── settlement_form.html
+│   ├── settlement_form.html  # Create/edit settlement
 │   ├── invite.html     # Join group
 │   ├── profile.html    # User profile
 │   └── partials/
