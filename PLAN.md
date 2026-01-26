@@ -76,14 +76,14 @@ Goal: Users can record settlements.
 - [x] Settlements affect balances
 - [ ] Show in activity feed (Phase 10)
 
-## Phase 8: Advanced Splits
+## Phase 8: Advanced Splits ✅
 Goal: All split types working.
 
-- [ ] Percentage split
-- [ ] Shares split
-- [ ] Exact amounts split
-- [ ] Live preview (client-side JS)
-- [ ] Validation
+- [x] Percentage split
+- [x] Shares split
+- [x] Exact amounts split
+- [x] Live preview (client-side JS)
+- [x] Validation
 
 ## Phase 9: Exchange Rates & Simplification
 Goal: Multi-currency support with settlement suggestions.
@@ -113,4 +113,4 @@ Goal: Error handling, edge cases, QR codes.
 ---
 
 ## Current Status
-**Phase 7 complete. Starting Phase 8 (Advanced Splits).**
+**Phase 8 complete. Starting Phase 9 (Exchange Rates & Simplification).**

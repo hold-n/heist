@@ -7,6 +7,7 @@ from flask_wtf.csrf import CSRFProtect
 
 import db
 import balance as bal
+import exchange
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-prod")
@@ -141,6 +142,9 @@ def view_group(group_id):
     user_balance = bal.get_user_balance_in_group(group_id, g.user["id"])
     member_lookup = {m["id"]: m for m in members}
 
+    # Get simplified settlement suggestions
+    suggestions = bal.simplify_debts(group_id)
+
     return render_template(
         "group.html",
         group=group,
@@ -151,6 +155,7 @@ def view_group(group_id):
         balances=balances,
         user_balance=user_balance,
         member_lookup=member_lookup,
+        suggestions=suggestions,
         format_amount=bal.format_amount,
     )
 
@@ -694,6 +699,22 @@ def new_settlement(group_id):
         group=group,
         members=members,
     )
+
+
+# API endpoints
+@app.route("/api/exchange-rates")
+def api_exchange_rates():
+    """Get current exchange rates."""
+    from flask import jsonify
+
+    rates = exchange.get_cached_rates()
+    # Filter to supported currencies
+    supported = {
+        "EUR": rates.get("EUR", 1.0),
+        "GBP": rates.get("GBP"),
+        "USD": rates.get("USD"),
+    }
+    return jsonify({"rates": supported, "base": "EUR"})
 
 
 @app.errorhandler(401)

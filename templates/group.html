@@ -49,6 +49,22 @@
     <p class="empty">All settled up!</p>
     {% endif %}
 
+    {% if suggestions %}
+    <h3 class="mt-lg mb-md">Settle Up</h3>
+    <div class="stack-sm">
+        {% for s in suggestions %}
+        <div class="card flex flex-between flex-center">
+            <span>
+                <strong>{{ member_lookup[s.from_id].display_name or member_lookup[s.from_id].username or member_lookup[s.from_id].email }}</strong>
+                pays
+                <strong>{{ member_lookup[s.to_id].display_name or member_lookup[s.to_id].username or member_lookup[s.to_id].email }}</strong>
+            </span>
+            <span class="font-semibold">{{ format_amount(s.amount_cents, s.currency) }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
     {% if balances %}
     <h3 class="mt-lg mb-md">Group Balances</h3>
     {% for currency, user_balances in balances.items() %}

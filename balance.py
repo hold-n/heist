@@ -117,3 +117,66 @@ def format_amount(cents: int, currency: str) -> str:
     symbol = symbols.get(currency, currency + " ")
     amount = abs(cents) / 100
     return f"{symbol}{amount:.2f}"
+
+
+def simplify_debts(group_id: str) -> list[dict]:
+    """
+    Calculate simplified settlement suggestions.
+
+    Returns list of:
+        {'from_id': user_id, 'to_id': user_id, 'amount_cents': int, 'currency': 'EUR'}
+    """
+    from exchange import convert_to_eur
+
+    balances = calculate_balances(group_id)
+
+    # Convert all balances to EUR
+    net_balances: dict[str, int] = {}
+    for currency, user_balances in balances.items():
+        for user_id, amount in user_balances.items():
+            eur_amount = convert_to_eur(amount, currency)
+            net_balances[user_id] = net_balances.get(user_id, 0) + eur_amount
+
+    # Remove zero balances
+    net_balances = {uid: bal for uid, bal in net_balances.items() if bal != 0}
+
+    if not net_balances:
+        return []
+
+    # Separate creditors (positive) and debtors (negative)
+    creditors = [(uid, bal) for uid, bal in net_balances.items() if bal > 0]
+    debtors = [(uid, -bal) for uid, bal in net_balances.items() if bal < 0]
+
+    # Sort by amount descending
+    creditors.sort(key=lambda x: x[1], reverse=True)
+    debtors.sort(key=lambda x: x[1], reverse=True)
+
+    # Greedily match
+    settlements = []
+    i, j = 0, 0
+
+    while i < len(creditors) and j < len(debtors):
+        creditor_id, credit = creditors[i]
+        debtor_id, debt = debtors[j]
+
+        amount = min(credit, debt)
+        if amount > 0:
+            settlements.append(
+                {
+                    "from_id": debtor_id,
+                    "to_id": creditor_id,
+                    "amount_cents": amount,
+                    "currency": "EUR",
+                }
+            )
+
+        # Update remaining amounts
+        creditors[i] = (creditor_id, credit - amount)
+        debtors[j] = (debtor_id, debt - amount)
+
+        if creditors[i][1] == 0:
+            i += 1
+        if debtors[j][1] == 0:
+            j += 1
+
+    return settlements
