@@ -32,7 +32,43 @@
 
 <div class="section">
     <h2>Your Balances</h2>
+    {% if user_balance %}
+    <div class="stack-sm">
+        {% for currency, amount in user_balance.items() %}
+        <div class="flex flex-between flex-center p-md card">
+            <span>{{ currency }}</span>
+            {% if amount > 0 %}
+            <span class="balance-positive">You are owed {{ format_amount(amount, currency) }}</span>
+            {% else %}
+            <span class="balance-negative">You owe {{ format_amount(amount, currency) }}</span>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
     <p class="empty">All settled up!</p>
+    {% endif %}
+
+    {% if balances %}
+    <h3 class="mt-lg mb-md">Group Balances</h3>
+    {% for currency, user_balances in balances.items() %}
+    <div class="mb-md">
+        <strong class="text-sm muted">{{ currency }}</strong>
+        <div class="stack-sm mt-sm">
+            {% for user_id, amount in user_balances.items() %}
+            <div class="flex flex-between flex-center p-sm">
+                <span>{{ member_lookup[user_id].display_name or member_lookup[user_id].username or member_lookup[user_id].email }}</span>
+                {% if amount > 0 %}
+                <span class="balance-positive">+{{ format_amount(amount, currency) }}</span>
+                {% else %}
+                <span class="balance-negative">-{{ format_amount(amount, currency) }}</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+    {% endif %}
 </div>
 
 <div class="section">

@@ -51,15 +51,15 @@ Goal: Users can join/leave groups, creator can manage members.
 - [x] Remove member (creator, if balance zero)
 - [x] Cancel pending invite
 
-## Phase 5: Expenses (Equal Split)
+## Phase 5: Expenses (Equal Split) ✅
 Goal: Users can add expenses with equal split.
 
-- [ ] Expense form page (`/groups/<id>/expenses/new`)
-- [ ] Create expense (equal split only)
-- [ ] Expense detail page
-- [ ] Expenses list in group view
-- [ ] Edit expense
-- [ ] Delete expense (two-press confirm)
+- [x] Expense form page (`/groups/<id>/expenses/new`)
+- [x] Create expense (equal split only)
+- [x] Expense detail page
+- [x] Expenses list in group view
+- [x] Edit expense
+- [x] Delete expense (two-press confirm)
 
 ## Phase 6: Balances
 Goal: Show who owes whom per currency.
@@ -113,4 +113,4 @@ Goal: Error handling, edge cases, QR codes.
 ---
 
 ## Current Status
-**Phase 4 complete. Starting Phase 5 (Expenses).**
+**Phase 5 complete. Starting Phase 6 (Balances).**

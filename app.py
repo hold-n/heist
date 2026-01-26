@@ -6,6 +6,7 @@ from flask_session import Session
 from flask_wtf.csrf import CSRFProtect
 
 import db
+import balance as bal
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-prod")
@@ -134,12 +135,21 @@ def view_group(group_id):
     expenses = db.get_group_expenses(group_id)
     is_creator = group["created_by"] == g.user["id"]
 
+    # Calculate balances
+    balances = bal.calculate_balances(group_id)
+    user_balance = bal.get_user_balance_in_group(group_id, g.user["id"])
+    member_lookup = {m["id"]: m for m in members}
+
     return render_template(
         "group.html",
         group=group,
         members=members,
         expenses=expenses,
         is_creator=is_creator,
+        balances=balances,
+        user_balance=user_balance,
+        member_lookup=member_lookup,
+        format_amount=bal.format_amount,
     )
 
 

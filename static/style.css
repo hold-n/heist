@@ -164,6 +164,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
 /* Empty state */
 .empty { color: var(--c-muted); text-align: center; padding: var(--s-xl); }
 
+/* Balance display */
+.balance-positive { color: var(--c-positive); font-weight: 500; }
+.balance-negative { color: var(--c-negative); font-weight: 500; }
+
+/* Small stack for compact lists */
+.stack-sm { display: flex; flex-direction: column; gap: var(--s-xs); }
+.p-sm { padding: var(--s-sm); }
+
 /* Mono input (for URLs, codes) */
 .mono { font-family: monospace; font-size: var(--text-base); }
 
