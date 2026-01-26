@@ -121,20 +121,20 @@ Goal: Error handling, edge cases, QR codes.
 
 ---
 
-## Phase 12: Admin Panel
+## Phase 12: Admin Panel ✅
 Goal: Read-only admin panel for system oversight.
 
-- [ ] Add is_admin column to users table
-- [ ] Admin middleware (check is_admin, 403 if not)
-- [ ] Admin link in nav (visible to admins only)
-- [ ] Dashboard with system stats (`/admin`)
-- [ ] Users list with search (`/admin/users`)
-- [ ] User detail (`/admin/users/<id>`)
-- [ ] Groups list with search (`/admin/groups`)
-- [ ] Group detail (`/admin/groups/<id>`)
-- [ ] Events log with filters (`/admin/events`)
+- [x] Add is_admin column to users table
+- [x] Admin middleware (check is_admin, 403 if not)
+- [x] Admin link in nav (visible to admins only)
+- [x] Dashboard with system stats (`/admin`)
+- [x] Users list with search (`/admin/users`)
+- [x] User detail (`/admin/users/<id>`)
+- [x] Groups list with search (`/admin/groups`)
+- [x] Group detail (`/admin/groups/<id>`)
+- [x] Events log with filters (`/admin/events`)
 
 ---
 
 ## Current Status
-**Phase 11 complete. Starting Phase 12 (Admin Panel).**
+**Phase 12 complete. All phases done!**
