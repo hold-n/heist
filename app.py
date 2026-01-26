@@ -1,4 +1,5 @@
 """Heist - Expense Splitting App."""
+
 import os
 from flask import Flask, render_template, request, g, redirect, url_for, abort
 from flask_session import Session
@@ -26,14 +27,14 @@ def authenticate():
     # Skip for static files
     if request.path.startswith("/static/"):
         return
-    
+
     # Check exe.dev headers
     email = request.headers.get("X-ExeDev-Email")
-    
+
     if not email:
         # No auth headers - reject request
         abort(401)
-    
+
     # Get or create user
     user = db.get_or_create_user(email)
     g.user = user
@@ -51,7 +52,9 @@ def index():
     """Groups list page."""
     groups = db.get_user_groups(g.user["id"])
     pending_invites = db.get_pending_invites(g.user["id"])
-    return render_template("groups.html", groups=groups, pending_invites=pending_invites)
+    return render_template(
+        "groups.html", groups=groups, pending_invites=pending_invites
+    )
 
 
 @app.route("/profile", methods=["GET", "POST"])
@@ -59,33 +62,34 @@ def profile():
     """User profile page."""
     error = None
     success = None
-    
+
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         display_name = request.form.get("display_name", "").strip()
-        
+
         # Validate username
         if username:
             import re
+
             if len(username) < 3 or len(username) > 30:
                 error = "Username must be 3-30 characters"
-            elif not re.match(r'^[a-zA-Z0-9_]+$', username):
+            elif not re.match(r"^[a-zA-Z0-9_]+$", username):
                 error = "Username can only contain letters, numbers, and underscores"
             else:
                 # Check if username is taken by another user
                 existing = db.get_user_by_username(username)
                 if existing and existing["id"] != g.user["id"]:
                     error = "Username is already taken"
-        
+
         # Validate display name
         if not error and display_name and len(display_name) > 100:
             error = "Display name must be 100 characters or less"
-        
+
         if not error:
             db.update_user(g.user["id"], username=username, display_name=display_name)
             g.user = db.get_user_by_id(g.user["id"])
             success = "Profile updated"
-    
+
     return render_template("profile.html", error=error, success=success)
 
 
@@ -100,15 +104,17 @@ def create_group():
     """Create a new group."""
     name = request.form.get("name", "").strip()
     default_currency = request.form.get("default_currency", "EUR")
-    
+
     # Validation
     if not name:
         return render_template("group_new.html", error="Group name is required")
     if len(name) > 100:
-        return render_template("group_new.html", error="Group name must be 100 characters or less")
+        return render_template(
+            "group_new.html", error="Group name must be 100 characters or less"
+        )
     if default_currency not in ("EUR", "GBP", "USD"):
         return render_template("group_new.html", error="Invalid currency")
-    
+
     group = db.create_group(name, default_currency, g.user["id"])
     return redirect(url_for("view_group", group_id=group["id"]))
 
@@ -119,16 +125,22 @@ def view_group(group_id):
     group = db.get_group_by_id(group_id)
     if not group:
         abort(404)
-    
+
     # Check membership
     if not db.is_group_member(group_id, g.user["id"]):
         abort(403)
-    
+
     members = db.get_group_members(group_id)
     expenses = db.get_group_expenses(group_id)
     is_creator = group["created_by"] == g.user["id"]
-    
-    return render_template("group.html", group=group, members=members, expenses=expenses, is_creator=is_creator)
+
+    return render_template(
+        "group.html",
+        group=group,
+        members=members,
+        expenses=expenses,
+        is_creator=is_creator,
+    )
 
 
 # Group settings
@@ -138,23 +150,23 @@ def group_settings(group_id):
     group = db.get_group_by_id(group_id)
     if not group:
         abort(404)
-    
+
     # Check membership and creator status
     if not db.is_group_member(group_id, g.user["id"]):
         abort(403)
     if group["created_by"] != g.user["id"]:
         abort(403)
-    
+
     error = None
     success = None
-    
+
     if request.method == "POST":
         action = request.form.get("action")
-        
+
         if action == "update_settings":
             name = request.form.get("name", "").strip()
             default_currency = request.form.get("default_currency", "EUR")
-            
+
             if not name:
                 error = "Group name is required"
             elif len(name) > 100:
@@ -165,19 +177,21 @@ def group_settings(group_id):
                 db.update_group(group_id, name=name, default_currency=default_currency)
                 group = db.get_group_by_id(group_id)
                 success = "Settings updated"
-        
+
         elif action == "regenerate_invite":
             db.regenerate_invite_token(group_id)
             group = db.get_group_by_id(group_id)
             success = "New invite link generated"
-        
+
         elif action == "invite_user":
             identifier = request.form.get("identifier", "").strip()
             if not identifier:
                 error = "Please enter a username or email"
             else:
                 # Find user by username or email
-                user = db.get_user_by_username(identifier) or db.get_user_by_email(identifier)
+                user = db.get_user_by_username(identifier) or db.get_user_by_email(
+                    identifier
+                )
                 if not user:
                     error = "User not found. They need to log in at least once first."
                 elif db.is_group_member(group_id, user["id"]):
@@ -187,18 +201,20 @@ def group_settings(group_id):
                 else:
                     db.create_invite(group_id, user["id"], g.user["id"])
                     success = f"Invite sent to {user['display_name'] or user['email']}"
-    
+
     members = db.get_group_members(group_id)
     pending_invites = db.get_group_pending_invites(group_id)
     invite_url = url_for("join_group", token=group["invite_token"], _external=True)
-    
-    return render_template("group_settings.html", 
-                          group=group, 
-                          members=members,
-                          pending_invites=pending_invites,
-                          invite_url=invite_url,
-                          error=error, 
-                          success=success)
+
+    return render_template(
+        "group_settings.html",
+        group=group,
+        members=members,
+        pending_invites=pending_invites,
+        invite_url=invite_url,
+        error=error,
+        success=success,
+    )
 
 
 @app.route("/invite/<token>")
@@ -207,9 +223,11 @@ def join_group(token):
     group = db.get_group_by_invite_token(token)
     if not group:
         abort(404)
-    
+
     already_member = db.is_group_member(group["id"], g.user["id"])
-    return render_template("invite.html", group=group, token=token, already_member=already_member)
+    return render_template(
+        "invite.html", group=group, token=token, already_member=already_member
+    )
 
 
 @app.route("/invite/<token>/join", methods=["POST"])
@@ -218,7 +236,7 @@ def join_group_action(token):
     group = db.get_group_by_invite_token(token)
     if not group:
         abort(404)
-    
+
     db.add_group_member(group["id"], g.user["id"])
     return redirect(url_for("view_group", group_id=group["id"]))
 
@@ -229,14 +247,14 @@ def leave_group(group_id):
     group = db.get_group_by_id(group_id)
     if not group:
         abort(404)
-    
+
     if not db.is_group_member(group_id, g.user["id"]):
         abort(403)
-    
+
     # Creator cannot leave
     if group["created_by"] == g.user["id"]:
         return redirect(url_for("view_group", group_id=group_id))
-    
+
     # TODO: Check balance is zero before allowing leave
     db.remove_group_member(group_id, g.user["id"])
     return redirect(url_for("index"))
@@ -248,14 +266,14 @@ def remove_member(group_id, user_id):
     group = db.get_group_by_id(group_id)
     if not group:
         abort(404)
-    
+
     if group["created_by"] != g.user["id"]:
         abort(403)
-    
+
     # Cannot remove creator
     if user_id == group["created_by"]:
         return redirect(url_for("group_settings", group_id=group_id))
-    
+
     # TODO: Check balance is zero before allowing removal
     db.remove_group_member(group_id, user_id)
     return redirect(url_for("group_settings", group_id=group_id))
@@ -267,10 +285,10 @@ def accept_invite(invite_id):
     invite = db.get_invite_by_id(invite_id)
     if not invite:
         abort(404)
-    
+
     if invite["invited_user_id"] != g.user["id"]:
         abort(403)
-    
+
     db.accept_invite(invite_id)
     return redirect(url_for("view_group", group_id=invite["group_id"]))
 
@@ -281,10 +299,10 @@ def decline_invite(invite_id):
     invite = db.get_invite_by_id(invite_id)
     if not invite:
         abort(404)
-    
+
     if invite["invited_user_id"] != g.user["id"]:
         abort(403)
-    
+
     db.decline_invite(invite_id)
     return redirect(url_for("index"))
 
@@ -295,11 +313,11 @@ def cancel_invite(invite_id):
     invite = db.get_invite_by_id(invite_id)
     if not invite:
         abort(404)
-    
+
     group = db.get_group_by_id(invite["group_id"])
     if group["created_by"] != g.user["id"]:
         abort(403)
-    
+
     db.cancel_invite(invite_id)
     return redirect(url_for("group_settings", group_id=invite["group_id"]))
 
@@ -313,10 +331,10 @@ def new_expense(group_id):
         abort(404)
     if not db.is_group_member(group_id, g.user["id"]):
         abort(403)
-    
+
     members = db.get_group_members(group_id)
     error = None
-    
+
     if request.method == "POST":
         description = request.form.get("description", "").strip()
         amount_str = request.form.get("amount", "").strip()
@@ -324,7 +342,7 @@ def new_expense(group_id):
         expense_date = request.form.get("expense_date", "")
         paid_by = request.form.get("paid_by", g.user["id"])
         participant_ids = request.form.getlist("participants")
-        
+
         # Validation
         if not description:
             error = "Description is required"
@@ -347,43 +365,43 @@ def new_expense(group_id):
                     amount_cents = int(round(amount * 100))
             except ValueError:
                 error = "Invalid amount"
-        
+
         if not error:
             # Calculate equal split
             num_participants = len(participant_ids)
             base_share = amount_cents // num_participants
             remainder = amount_cents % num_participants
-            
+
             splits = []
             for i, uid in enumerate(participant_ids):
                 # Distribute remainder cents to first participants
                 owed = base_share + (1 if i < remainder else 0)
-                splits.append({
-                    'user_id': uid,
-                    'share_value': 1,  # equal share = 1
-                    'owed_amount_cents': owed
-                })
-            
-            payers = [{'user_id': paid_by, 'amount_cents': amount_cents}]
-            
-            expense = db.create_expense(
+                splits.append(
+                    {
+                        "user_id": uid,
+                        "share_value": 1,  # equal share = 1
+                        "owed_amount_cents": owed,
+                    }
+                )
+
+            payers = [{"user_id": paid_by, "amount_cents": amount_cents}]
+
+            db.create_expense(
                 group_id=group_id,
                 total_amount_cents=amount_cents,
                 currency=currency,
                 description=description,
                 expense_date=expense_date or None,
-                split_type='equal',
+                split_type="equal",
                 payers=payers,
                 splits=splits,
-                created_by=g.user["id"]
+                created_by=g.user["id"],
             )
             return redirect(url_for("view_group", group_id=group_id))
-    
-    return render_template("expense_form.html", 
-                          group=group, 
-                          members=members, 
-                          expense=None,
-                          error=error)
+
+    return render_template(
+        "expense_form.html", group=group, members=members, expense=None, error=error
+    )
 
 
 @app.route("/expenses/<expense_id>")
@@ -392,10 +410,10 @@ def view_expense(expense_id):
     expense = db.get_expense_by_id(expense_id)
     if not expense:
         abort(404)
-    
+
     if not db.is_group_member(expense["group_id"], g.user["id"]):
         abort(403)
-    
+
     group = db.get_group_by_id(expense["group_id"])
     return render_template("expense.html", expense=expense, group=group)
 
@@ -406,14 +424,14 @@ def edit_expense(expense_id):
     expense = db.get_expense_by_id(expense_id)
     if not expense:
         abort(404)
-    
+
     group = db.get_group_by_id(expense["group_id"])
     if not db.is_group_member(group["id"], g.user["id"]):
         abort(403)
-    
+
     members = db.get_group_members(group["id"])
     error = None
-    
+
     if request.method == "POST":
         description = request.form.get("description", "").strip()
         amount_str = request.form.get("amount", "").strip()
@@ -421,7 +439,7 @@ def edit_expense(expense_id):
         expense_date = request.form.get("expense_date", "")
         paid_by = request.form.get("paid_by", g.user["id"])
         participant_ids = request.form.getlist("participants")
-        
+
         # Validation
         if not description:
             error = "Description is required"
@@ -444,42 +462,38 @@ def edit_expense(expense_id):
                     amount_cents = int(round(amount * 100))
             except ValueError:
                 error = "Invalid amount"
-        
+
         if not error:
             # Calculate equal split
             num_participants = len(participant_ids)
             base_share = amount_cents // num_participants
             remainder = amount_cents % num_participants
-            
+
             splits = []
             for i, uid in enumerate(participant_ids):
                 owed = base_share + (1 if i < remainder else 0)
-                splits.append({
-                    'user_id': uid,
-                    'share_value': 1,
-                    'owed_amount_cents': owed
-                })
-            
-            payers = [{'user_id': paid_by, 'amount_cents': amount_cents}]
-            
+                splits.append(
+                    {"user_id": uid, "share_value": 1, "owed_amount_cents": owed}
+                )
+
+            payers = [{"user_id": paid_by, "amount_cents": amount_cents}]
+
             db.update_expense(
                 expense_id=expense_id,
                 total_amount_cents=amount_cents,
                 currency=currency,
                 description=description,
                 expense_date=expense_date or None,
-                split_type='equal',
+                split_type="equal",
                 payers=payers,
                 splits=splits,
-                updated_by=g.user["id"]
+                updated_by=g.user["id"],
             )
             return redirect(url_for("view_expense", expense_id=expense_id))
-    
-    return render_template("expense_form.html", 
-                          group=group, 
-                          members=members, 
-                          expense=expense,
-                          error=error)
+
+    return render_template(
+        "expense_form.html", group=group, members=members, expense=expense, error=error
+    )
 
 
 @app.route("/expenses/<expense_id>/delete", methods=["POST"])
@@ -488,10 +502,10 @@ def delete_expense(expense_id):
     expense = db.get_expense_by_id(expense_id)
     if not expense:
         abort(404)
-    
+
     if not db.is_group_member(expense["group_id"], g.user["id"]):
         abort(403)
-    
+
     group_id = expense["group_id"]
     db.delete_expense(expense_id)
     return redirect(url_for("view_group", group_id=group_id))
