@@ -53,6 +53,10 @@
         </div>
     </div>
 
+    <div id="exchange-rate-info" class="text-sm muted mb-md" style="display: none;">
+        <span id="rate-display"></span>
+    </div>
+
     <div class="field">
         <label for="settlement_date">Date</label>
         <input type="datetime-local" name="settlement_date" id="settlement_date"
@@ -79,5 +83,33 @@
 {% if not settlement %}
 document.getElementById('settlement_date').value = new Date().toISOString().slice(0, 16);
 {% endif %}
+
+// Fetch and display exchange rates
+let rates = null;
+fetch('/api/exchange-rates')
+    .then(r => r.json())
+    .then(data => {
+        rates = data.rates;
+        updateRateDisplay();
+    });
+
+function updateRateDisplay() {
+    if (!rates) return;
+    const currency = document.getElementById('currency').value;
+    const infoDiv = document.getElementById('exchange-rate-info');
+    const rateSpan = document.getElementById('rate-display');
+    
+    if (currency === 'EUR') {
+        infoDiv.style.display = 'none';
+    } else {
+        const rate = rates[currency];
+        if (rate) {
+            rateSpan.textContent = `Exchange rate: 1 EUR = ${rate.toFixed(4)} ${currency}`;
+            infoDiv.style.display = 'block';
+        }
+    }
+}
+
+document.getElementById('currency').addEventListener('change', updateRateDisplay);
 </script>
 {% endblock %}
